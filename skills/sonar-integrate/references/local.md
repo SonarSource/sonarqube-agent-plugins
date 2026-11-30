@@ -28,7 +28,7 @@ Use the current agent's name: `claude`, `copilot`, `codex`, `cursor`, `antigravi
 Exceptions:
 
 - **Cursor:** After the command completes, tell the user to open **Customize**, find the `sonarqube` MCP server, and turn on its toggle.
-- **Factory Droid:** Skip the command; the plugin's `mcp.json` already configures the SonarQube MCP Server via `sonar run mcp`.
+- **Factory Droid:** Use the agent's MCP settings to add a user-scoped `sonarqube` server with command `sonar` and arguments `["run", "mcp"]`. Reuse an existing entry if present.
 
 After integration, run `sonar system status`. If it lists `MCP Runtime: NOT READY` or a recommendation that the SonarQube MCP Server cannot start, relay that recommendation to the user and ask them to fix it (for example, start their container runtime). Ignore unrelated recommendations. Then ask the user to restart the agent session to load the integration.
 
