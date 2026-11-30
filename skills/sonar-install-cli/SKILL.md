@@ -6,13 +6,17 @@ allowed-tools: Bash(which:*), Bash(Get-Command:*), Bash(sonar:*), Bash(curl:*), 
 
 # SonarQube — Install or update the CLI
 
-Make sure **sonarqube-cli** is installed and up to date, and report which of these happened: **installed**, **up to date** (or upgraded), **not updated** (the update failed but `sonar` still works; also return the manual upgrade command for its install route), or **not installed** (the user declined, or the install failed).
+Make sure **sonarqube-cli** is installed and up to date, and report which of these happened: **installed**, **up to date** (or upgraded), **not updated** (the update failed but `sonar` still works; also return the manual upgrade command for its install route), or **not installed** (the user declined, the install failed, or the agent runs in a cloud or web environment).
 
 Interaction rule: for every finite decision, always present predefined selector options (single-choice or multi-choice as appropriate) instead of asking for free-form text. If the user gives an invalid answer, re-show the same selector.
 
 When another skill invoked this one, return to it with the result. Only **not installed** should stop the caller.
 
 ## Instructions
+
+### Step 0 — Check the environment
+
+If you run in a cloud or web environment, where the CLI cannot be installed on the user's machine, do not attempt an install. Report **not installed** and tell the user to set up SonarQube through the sonar-integrate skill, which connects cloud environments through hosted MCP. Otherwise, or if you are not sure where you run, go to Step 1.
 
 ### Step 1 — Find the CLI
 
