@@ -1,12 +1,14 @@
 ---
 name: sonar-login
-description: "Logs sonarqube-cli in to SonarQube Cloud or SonarQube Server: checks the current login, asks for the connection type, and builds the `sonar auth login` command for the user to run. Use when the user asks to login, login or re-authenticate to SonarQube, when a `sonar` command reports that it is not logged in, or when another skill needs a login."
+description: "Logs sonarqube-cli in to SonarQube Cloud or SonarQube Server: checks the current login, asks for the connection type, and builds the `sonar auth login` command for the user to run. Use when the user asks to login, login or re-authenticate to SonarQube, when a `sonar` command reports that it is not logged in, or when another skill needs a CLI login. Not for hosted MCP connections, which sign in through OAuth in the agent's connection settings (use sonar-integrate)."
 allowed-tools: Bash(sonar:*)
 ---
 
 # SonarQube — Login
 
 Make sure **sonarqube-cli** is logged in, and report the connected server, plus the organization for SonarQube Cloud (a SonarQube Server login has none). The login opens a browser, so the user runs it: never run `sonar auth login` yourself, and never ask the user to paste a token into the chat.
+
+This skill authenticates the SonarQube CLI only. A hosted MCP connection signs in through OAuth in the agent's own connection settings and does not use this skill: for that, follow the sonar-integrate skill.
 
 Interaction rule: for every finite decision, always present predefined selector options (single-choice or multi-choice as appropriate) instead of asking for free-form text. If the user gives an invalid answer, re-show the same selector.
 
