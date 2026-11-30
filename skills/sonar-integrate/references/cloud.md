@@ -11,9 +11,9 @@ Use the deployment already specified by the user. Otherwise, show a single-choic
 | SonarQube Cloud EU | `https://api.sonarcloud.io/mcp` |
 | SonarQube Cloud US | `https://api.sonarqube.us/mcp` |
 | SonarQube Cloud AU | `https://api.sonarqube.au/mcp` |
-| SonarQube Server   | Not supported: requires the SonarQube CLI |
+| SonarQube Server   | Not supported yet: no OAuth sign-in |
 
-For SonarQube Server, explain that the hosted MCP connection supports SonarQube Cloud only, and that SonarQube Server requires the SonarQube CLI, so it can only be set up from an agent running on a machine where the CLI can be installed. Keep the explanation brief, then end this flow.
+For SonarQube Server, explain that its hosted MCP does not support OAuth sign-in yet, so it has to be set up with the SonarQube CLI from an agent on a machine where the CLI can be installed. Keep the explanation brief, then end this flow.
 
 ## Configure the agent
 
