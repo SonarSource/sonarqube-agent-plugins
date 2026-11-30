@@ -13,4 +13,4 @@ Determine where you run from the session context and select the path without ask
 - **Local environment:** Follow [local CLI integration](references/local.md) to install or update the SonarQube CLI, authenticate, and configure the agent's MCP server and hooks.
 - **Cloud environment:** Follow [hosted MCP setup](references/cloud.md) to connect to SonarQube Cloud through OAuth.
 
-Read only the selected path's reference.
+Read the selected path's reference, plus any reference it links to. Skip the other path's reference unless it is linked.

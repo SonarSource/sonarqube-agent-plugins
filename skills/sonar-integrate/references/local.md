@@ -5,7 +5,7 @@
 Invoke the sonar-install-cli skill to install the CLI if missing or update it if already installed. It reports **installed**, **up to date**, **not updated** or **not installed**.
 
 - **Installed**, **up to date** or **not updated:** the CLI is available. Continue to Step 2.
-- **Not installed** (for any reason): fall back to a hosted MCP connection. Use the SonarQube Cloud URLs in [hosted MCP setup](cloud.md), research the current local agent's MCP configuration, and connect it directly with OAuth instead. Do not follow the agent references listed in hosted MCP setup: they cover web and cloud products, not local agents. Then follow the **Verify** step of [hosted MCP setup](cloud.md) and report its result. Skip the remaining steps and the summary of this reference.
+- **Not installed** (for any reason): follow [hosted MCP setup](cloud.md), but configure the current local agent yourself from its own MCP docs instead of using the agent references there. Then stop; skip the rest of this reference.
 
 ---
 
