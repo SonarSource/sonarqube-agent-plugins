@@ -24,7 +24,6 @@ jobs:
     name: Publish GitHub release
     runs-on: sonar-xs
     permissions:
-      id-token: write # mise-action-wrapper reads Repox credentials from Vault
       contents: write # create the tag and release
     steps:
       - name: Require the default branch
@@ -35,9 +34,9 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: SonarSource/mise-action-wrapper@65aa289d3f408f4999d13a52a14cde4f54b48442 # 2.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          version: 2026.10.21
+          node-version-file: .node-version
 
       - name: Build bundle
         id: bundle
