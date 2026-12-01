@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 "use strict";
 
-// Builds the skills-only Cursor plugin bundle published to binaries.sonarsource.com.
+// Builds the skills-only plugin bundle published to binaries.sonarsource.com.
 // The archive is reproducible (sorted entries, fixed mtime/owner/mode) and contains
 // only regular files and directories, so consumers can apply strict extraction rules.
 //
-// Usage: node scripts/build-cursor-bundle.js <version> [outDir]
+// Usage: node scripts/build-bundle.js <version> [outDir]
 
 const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-const ARTIFACT_ID = "sonarqube-agent-plugin-cursor";
+const ARTIFACT_ID = "sonarqube-agent-plugins";
 const REPO_ROOT = path.resolve(__dirname, "..");
 const MANIFEST_REL = ".cursor-plugin/plugin.json";
 // Components the SonarQube CLI is allowed to install into ~/.cursor/plugins/local.
@@ -20,7 +20,7 @@ const MAX_BUNDLE_BYTES = 5 * 1024 * 1024;
 const BLOCK = 512;
 
 function fail(message) {
-  console.error(`build-cursor-bundle: ${message}`);
+  console.error(`build-bundle: ${message}`);
   process.exit(1);
 }
 
@@ -124,7 +124,7 @@ function buildTar(entries) {
 function main() {
   const [version, outDirArg = "dist"] = process.argv.slice(2);
   if (!version || !/^\d+\.\d+\.\d+(\.\d+)?$/.test(version)) {
-    fail("usage: node scripts/build-cursor-bundle.js <version> [outDir]");
+    fail("usage: node scripts/build-bundle.js <version> [outDir]");
   }
   const entries = collectEntries(readManifest());
   const gzipped = zlib.gzipSync(buildTar(entries), { level: 9 });

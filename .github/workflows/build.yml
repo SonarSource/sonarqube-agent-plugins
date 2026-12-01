@@ -22,7 +22,7 @@ env:
 
 jobs:
   build:
-    name: Build Cursor plugin bundle
+    name: Build plugin bundle
     runs-on: sonar-xs
     permissions:
       id-token: write # OIDC → Vault
@@ -52,7 +52,7 @@ jobs:
       - name: Build bundle
         env:
           PROJECT_VERSION: ${{ steps.project-version.outputs.PROJECT_VERSION }}
-        run: node scripts/build-cursor-bundle.js "${PROJECT_VERSION}" dist
+        run: node scripts/build-bundle.js "${PROJECT_VERSION}" dist
 
       - name: Vault Secrets
         id: secrets
@@ -100,7 +100,7 @@ jobs:
           PROJECT: ${{ github.event.repository.name }}
           BUILD_NUMBER: ${{ steps.get-build-number.outputs.BUILD_NUMBER }}
           # Read by gh-action_release (via build info) to publish to binaries.sonarsource.com.
-          ARTIFACTS_TO_PUBLISH: org.sonarsource.agentplugins:sonarqube-agent-plugin-cursor:tar.gz
+          ARTIFACTS_TO_PUBLISH: org.sonarsource.agentplugins:sonarqube-agent-plugins:tar.gz
         run: |
           set -euo pipefail
           jf config add repox \
@@ -108,7 +108,7 @@ jobs:
             --access-token="${ARTIFACTORY_DEPLOY_PASSWORD}"
           jf rt upload \
             "dist/*" \
-            "${ARTIFACTORY_DEPLOY_REPO}/org/sonarsource/agentplugins/sonarqube-agent-plugin-cursor/${PROJECT_VERSION}/" \
+            "${ARTIFACTORY_DEPLOY_REPO}/org/sonarsource/agentplugins/sonarqube-agent-plugins/${PROJECT_VERSION}/" \
             --server-id=repox \
             --flat=true \
             --build-name="${PROJECT}" \
