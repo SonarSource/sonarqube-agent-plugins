@@ -24,6 +24,7 @@ jobs:
     name: Publish GitHub release
     runs-on: sonar-xs
     permissions:
+      id-token: write # mise-action-wrapper reads Repox credentials from Vault
       contents: write # create the tag and release
     steps:
       - name: Require the default branch
