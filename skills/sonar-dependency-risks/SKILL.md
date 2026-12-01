@@ -1,13 +1,16 @@
 ---
 name: sonar-dependency-risks
-description: Search for software composition analysis (SCA) dependency risks in a SonarQube project (project key optional when MCP integration already defines the default project)
+description: "Read dependency risks from an analyzed SonarQube project, or scan a local checkout for vulnerabilities, malware and license risks. The local scan requires sonarqube-cli."
 argument-hint: "[project-key?] [--branch name] [--pr id]"
 allowed-tools: Read, Grep, Bash(docker ps:*), Bash(podman ps:*), Bash(nerdctl ps:*), Bash(sonar:*)
 ---
 
 # SonarQube — Dependency Risks
 
-Search for dependency risks (software composition analysis issues) in a SonarQube project, paired with the releases that appear in the analysed project, application, or portfolio.
+Choose the workflow from the user's request.
+
+- **Scan the current checkout or uncommitted dependency changes:** follow the [local CLI scan](references/cli.md). Use this path only when the user asks for a fresh scan of local files.
+- **Read stored risks for a project, application, portfolio, branch or pull request:** follow the instructions below. A request to list dependency risks defaults to this workflow.
 
 ## Usage
 
@@ -20,27 +23,11 @@ sonar-dependency-risks my-project --pr 42
 
 ## Prerequisites
 
-This skill requires SonarQube Advanced Security (available on SonarQube Cloud Enterprise plan, or SonarQube Server 2025.4 Enterprise edition or higher), the SonarQube MCP Server to be configured, and the tool `mcp__sonarqube__search_dependency_risks` to be available in your session.
+Reading stored risks requires SonarQube Advanced Security and a connection to the project. Prefer the connected SonarQube MCP tool `search_dependency_risks` when the session exposes it.
 
-**Before proceeding**, verify the tool is accessible. If it is not, try the CLI fallback in Step 3 before giving up — don't invent other CLI commands (e.g. `sonar mcp call` or `sonar dependency-risks` do not exist).
+If the MCP tool is unavailable, use the stored-results CLI fallback in Step 3 when a local shell and an authenticated CLI are available. Otherwise, offer setup through the plugin's `sonar-integrate` skill. In a cloud agent or a session without a local shell, use its [hosted MCP setup](../sonar-integrate/references/cloud.md) for SonarQube Cloud. With a local shell, use its local setup. After setup, confirm the applicable tool is available before resuming.
 
-**If the CLI fallback also fails or doesn't apply, narrow down the cause** — check whether the `sonarqube` MCP server is enabled in this agent's configuration. (This only explains missing tools, not the Advanced Security entitlement — see the first cause below.)
-
-- **Not enabled / not registered** → recommend running the sonar-integrate skill.
-- **Enabled but its tools are still unavailable** → configuration is correct but the server failed to start. The most common cause is that the container runtime is not running — the MCP server launches inside Docker/Podman/Nerdctl via `sonar run mcp`, so a correctly configured server still produces no tools if the daemon is stopped. Run `docker ps` yourself (falling back to `podman ps` / `nerdctl ps`) to confirm which cause applies: if it errors, the runtime is down; after the user starts it, confirm the same command succeeds before asking them to restart the agent session.
-
-Either way, show the user:
-
-> Unable to fetch dependency risks.
->
-> **Possible causes:**
-> - This feature requires SonarQube Advanced Security — available on SonarQube Cloud Enterprise edition, or SonarQube Server 2025.4 Enterprise or higher
-> - MCP server not registered — invoke the sonar-integrate skill to configure the SonarQube MCP Server, then restart the agent session
-> - Container runtime not running — the SonarQube MCP Server runs inside a container (Docker, Podman, or Nerdctl); start your container runtime, then restart the agent session
-> - Credentials not configured — invoke the sonar-integrate skill
-> - Project key is wrong or no default project in MCP config — pass an explicit key, or verify `sonar-project.properties` / re-run the sonar-integrate skill for this project
-
-Then ask the user (yes/no) whether to run the sonar-integrate skill now. Briefly explain what it does: it checks the SonarQube setup on their machine — installing or updating `sonarqube-cli` and verifying authentication — and re-configures the integration for this agent, including the SonarQube MCP server and secrets-scanning hooks. If they confirm, invoke the sonar-integrate skill yourself and follow it end-to-end in this session, then ask the user to ensure a container runtime (Docker, Podman, or Nerdctl) is running and to restart the agent session so the new MCP tools become available; if they decline, stop.
+If the connection is already configured but the tool is missing, check the tool permissions and connection status. For a local MCP configuration that runs in a container, check the configured container runtime. If a call fails, report the specific error, such as missing Advanced Security, project access or an unknown project key.
 
 ## Instructions
 
@@ -63,11 +50,11 @@ MCP tools sometimes **do not require** `projectKey` after the sonar-integrate sk
 
 ### Step 3: Call `mcp__sonarqube__search_dependency_risks`
 
-Include **`projectKey` only if** you resolved one in Step 1 **and** the tool requires it; otherwise omit it.
+Pass the resolved `projectKey` if the tool accepts it. Omit it when the tool applies a configured default for the requested project. If the tool requires a key and Step 1 could not resolve one, ask for it.
 
 ```json
 {
-  "projectKey": "<only-if-required>",
+  "projectKey": "<when applicable>",
   "branch": "<name>",       // if --branch was given
   "pageIndex": 1,
   "pageSize": 50
@@ -78,7 +65,7 @@ For `--pr`, replace `branch` with `pullRequest` and use the SonarQube pull reque
 
 If a page returns 50 results, request the next page with `pageIndex` incremented. Stop when a page contains fewer than 50 results, and combine all pages in the order they were returned.
 
-**If `mcp__sonarqube__search_dependency_risks` is unavailable, fall back to the CLI.** This needs an explicit project key — if none was resolved in Step 1, ask the user or invoke sonar-list-projects, then stop.
+**CLI fallback for stored results:** If the MCP tool is unavailable and the authenticated CLI is available in a local shell, use the API command below. Check `sonar api get --help` for the installed syntax. This path needs an explicit project key. If Step 1 did not resolve one, ask for it or use `sonar-list-projects`.
 
 The same command works on SonarQube Server and SonarQube Cloud — `sonar api` routes the V2 path to the right host:
 
@@ -90,7 +77,7 @@ The SCA REST endpoint uses `branchKey` and `pullRequestKey`; the MCP tool uses `
 
 Paginate the same way as the MCP call, using `page.total` from the response to know when you have every result. Each entry in `issuesReleases` carries the risk `key`, `status`, `severity`, `vulnerabilityId`, and the package under `release`.
 
-If this also fails, show the standard message above — don't guess further commands.
+If this also fails, report the error and the applicable setup or project-access step.
 
 ### Step 4: Format the results
 
