@@ -42,7 +42,7 @@ jobs:
         id: bundle
         run: |
           set -euo pipefail
-          node scripts/build-bundle.js dist
+          node scripts/build-bundle.mjs dist
           echo "VERSION=$(cat dist/VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Check the version is unreleased

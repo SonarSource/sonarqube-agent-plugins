@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-"use strict";
 
 // Builds dist/sonarqube-agent-plugins.tar.gz from every git-tracked file, for attaching to
 // GitHub releases. The archive is reproducible (sorted entries, fixed mtime/owner/mode) and
 // contains only regular files and directories, so consumers can apply strict extraction rules.
 // The asset name is version-less so releases/latest/download/<name> always resolves.
 //
-// Usage: node scripts/build-bundle.js [outDir]
+// Usage: node scripts/build-bundle.mjs [outDir]
 
-const { execFileSync } = require("node:child_process");
-const fs = require("node:fs");
-const path = require("node:path");
-const zlib = require("node:zlib");
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 
 const ASSET_NAME = "sonarqube-agent-plugins.tar.gz";
-const REPO_ROOT = path.resolve(__dirname, "..");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VERSIONED_MANIFESTS = [
   "plugin.json",
   "package.json",
@@ -28,8 +28,30 @@ const VERSIONED_MANIFESTS = [
 const CURSOR_MANIFESTS = ["plugin.json", ".cursor-plugin/plugin.json"];
 const CURSOR_FORBIDDEN_KEYS = ["mcpServers", "hooks"];
 const CURSOR_FORBIDDEN_PATHS = ["mcp.json", ".mcp.json", "hooks/hooks.json", "hooks.json"];
-const MAX_BUNDLE_BYTES = 5 * 1024 * 1024;
-const BLOCK = 512;
+// Absolute paths avoid resolving git through a writable PATH entry.
+const GIT_CANDIDATES = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+const MAX_BUNDLE_BYTES = 5_242_880; // 5 MiB
+const GZIP_LEVEL = 9;
+
+// POSIX ustar header layout: https://pubs.opengroup.org/onlinepubs/9799919799/utilities/pax.html
+const BLOCK_SIZE = 512;
+const USTAR = {
+  name: { offset: 0, length: 100 },
+  mode: { offset: 100, length: 8 },
+  uid: { offset: 108, length: 8 },
+  gid: { offset: 116, length: 8 },
+  size: { offset: 124, length: 12 },
+  mtime: { offset: 136, length: 12 },
+  checksum: { offset: 148, length: 8 },
+  typeflag: { offset: 156, length: 1 },
+  magic: { offset: 257, length: 6 },
+  version: { offset: 263, length: 2 },
+  prefix: { offset: 345, length: 155 },
+};
+const DIR_MODE = 0o755;
+const FILE_MODE = 0o644;
+const TYPE_FILE = "0";
+const TYPE_DIR = "5";
 
 function fail(message) {
   console.error(`build-bundle: ${message}`);
@@ -41,7 +63,9 @@ function readJson(rel) {
 }
 
 function trackedFiles() {
-  const output = execFileSync("git", ["ls-files", "-z", "--cached"], {
+  const git = GIT_CANDIDATES.find((candidate) => fs.existsSync(candidate));
+  if (!git) fail(`git not found in ${GIT_CANDIDATES.join(", ")}.`);
+  const output = execFileSync(git, ["ls-files", "-z", "--cached"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
   });
@@ -73,6 +97,12 @@ function checkCursorSurface(files) {
   if (present.length > 0) fail(`Cursor would auto-load: ${present.join(", ")}.`);
 }
 
+function byPath(a, b) {
+  if (a.rel < b.rel) return -1;
+  if (a.rel > b.rel) return 1;
+  return 0;
+}
+
 /** Directory and file entries, sorted. Rejects symlinks, submodules, and special files. */
 function collectEntries(files) {
   const dirs = new Set();
@@ -86,43 +116,52 @@ function collectEntries(files) {
     }
   }
   return [
-    ...[...dirs].map((rel) => ({ rel: `${rel}/`, type: "dir" })),
-    ...[...files].map((rel) => ({ rel, type: "file" })),
-  ].sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+    ...[...dirs].map((rel) => ({ rel: `${rel}/`, type: TYPE_DIR })),
+    ...[...files].map((rel) => ({ rel, type: TYPE_FILE })),
+  ].sort(byPath);
 }
 
-function octal(value, width) {
-  return `${value.toString(8).padStart(width - 1, "0")}\0`;
+/** Zero-padded octal terminated by NUL, filling the whole field. */
+function octal(value, field) {
+  return `${value.toString(8).padStart(field.length - 1, "0")}\0`;
 }
 
 function splitName(name) {
-  if (Buffer.byteLength(name) <= 100) return { name, prefix: "" };
+  if (Buffer.byteLength(name) <= USTAR.name.length) return { name, prefix: "" };
   const slash = name.lastIndexOf("/", name.length - 2);
   const prefix = name.slice(0, slash);
   const rest = name.slice(slash + 1);
-  if (slash <= 0 || Buffer.byteLength(prefix) > 155 || Buffer.byteLength(rest) > 100) {
+  if (
+    slash <= 0 ||
+    Buffer.byteLength(prefix) > USTAR.prefix.length ||
+    Buffer.byteLength(rest) > USTAR.name.length
+  ) {
     fail(`path too long for ustar: ${name}`);
   }
   return { name: rest, prefix };
 }
 
 function header(entry, size) {
-  const buf = Buffer.alloc(BLOCK, 0);
+  const buf = Buffer.alloc(BLOCK_SIZE, 0);
+  const write = (field, value, encoding = "ascii") =>
+    buf.write(value, field.offset, field.length, encoding);
   const { name, prefix } = splitName(entry.rel);
-  buf.write(name, 0, 100, "utf8");
-  buf.write(octal(entry.type === "dir" ? 0o755 : 0o644, 8), 100, "ascii");
-  buf.write(octal(0, 8), 108, "ascii");
-  buf.write(octal(0, 8), 116, "ascii");
-  buf.write(octal(size, 12), 124, "ascii");
-  buf.write(octal(0, 12), 136, "ascii");
-  buf.write("        ", 148, "ascii");
-  buf.write(entry.type === "dir" ? "5" : "0", 156, "ascii");
-  buf.write("ustar\0", 257, "ascii");
-  buf.write("00", 263, "ascii");
-  buf.write(prefix, 345, 155, "utf8");
+  write(USTAR.name, name, "utf8");
+  write(USTAR.mode, octal(entry.type === TYPE_DIR ? DIR_MODE : FILE_MODE, USTAR.mode));
+  write(USTAR.uid, octal(0, USTAR.uid));
+  write(USTAR.gid, octal(0, USTAR.gid));
+  write(USTAR.size, octal(size, USTAR.size));
+  write(USTAR.mtime, octal(0, USTAR.mtime));
+  // The checksum is computed with its own field filled with spaces.
+  write(USTAR.checksum, " ".repeat(USTAR.checksum.length));
+  write(USTAR.typeflag, entry.type);
+  write(USTAR.magic, "ustar\0");
+  write(USTAR.version, "00");
+  write(USTAR.prefix, prefix, "utf8");
   let checksum = 0;
   for (const byte of buf) checksum += byte;
-  buf.write(`${checksum.toString(8).padStart(6, "0")}\0 `, 148, "ascii");
+  const digits = checksum.toString(8).padStart(USTAR.checksum.length - 2, "0");
+  write(USTAR.checksum, `${digits}\0 `);
   return buf;
 }
 
@@ -130,12 +169,13 @@ function buildTar(entries) {
   const chunks = [];
   for (const entry of entries) {
     const content =
-      entry.type === "file" ? fs.readFileSync(path.join(REPO_ROOT, entry.rel)) : Buffer.alloc(0);
+      entry.type === TYPE_FILE ? fs.readFileSync(path.join(REPO_ROOT, entry.rel)) : Buffer.alloc(0);
     chunks.push(header(entry, content.length), content);
-    const padding = (BLOCK - (content.length % BLOCK)) % BLOCK;
+    const padding = (BLOCK_SIZE - (content.length % BLOCK_SIZE)) % BLOCK_SIZE;
     if (padding > 0) chunks.push(Buffer.alloc(padding, 0));
   }
-  chunks.push(Buffer.alloc(BLOCK * 2, 0));
+  // An archive ends with two zero-filled blocks.
+  chunks.push(Buffer.alloc(BLOCK_SIZE * 2, 0));
   return Buffer.concat(chunks);
 }
 
@@ -145,7 +185,7 @@ function main() {
   const version = checkVersions(files);
   checkCursorSurface(files);
   const entries = collectEntries(files);
-  const gzipped = zlib.gzipSync(buildTar(entries), { level: 9 });
+  const gzipped = zlib.gzipSync(buildTar(entries), { level: GZIP_LEVEL });
   if (gzipped.length > MAX_BUNDLE_BYTES) fail(`bundle exceeds ${MAX_BUNDLE_BYTES} bytes.`);
 
   const outDir = path.resolve(REPO_ROOT, outDirArg);
