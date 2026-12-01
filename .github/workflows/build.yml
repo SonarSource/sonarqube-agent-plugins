@@ -14,22 +14,12 @@ concurrency:
   cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
 permissions:
-  id-token: write
   contents: read
-
-env:
-  ARTIFACTORY_DEPLOY_REPO: sonarsource-public-qa
 
 jobs:
   build:
     name: Build plugin bundle
     runs-on: sonar-xs
-    permissions:
-      id-token: write # OIDC → Vault
-      contents: write # get-build-number stores the build number
-    outputs:
-      BUILD_NUMBER: ${{ steps.get-build-number.outputs.BUILD_NUMBER }}
-      PROJECT_VERSION: ${{ steps.project-version.outputs.PROJECT_VERSION }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -37,94 +27,12 @@ jobs:
         with:
           version: 2026.10.21
 
-      - uses: SonarSource/ci-github-actions/get-build-number@43609e4795f6400aa0b66dc1f5277f1fc3fb4768 # 2.6.0
-        id: get-build-number
-
-      - name: Compute project version
-        id: project-version
-        env:
-          BUILD_NUMBER: ${{ steps.get-build-number.outputs.BUILD_NUMBER }}
-        run: |
-          set -euo pipefail
-          BASE_VERSION=$(node -p 'require("./.cursor-plugin/plugin.json").version')
-          echo "PROJECT_VERSION=${BASE_VERSION}.${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
-
       - name: Build bundle
-        env:
-          PROJECT_VERSION: ${{ steps.project-version.outputs.PROJECT_VERSION }}
-        run: node scripts/build-bundle.js "${PROJECT_VERSION}" dist
-
-      - name: Vault Secrets
-        id: secrets
-        uses: SonarSource/vault-action-wrapper@a7fa5fd4a4e4e0f2593f6137c0812cac196cf4ce # 3.7.0
-        with:
-          secrets: |
-            development/kv/data/repox url | ARTIFACTORY_URL;
-            development/artifactory/token/{REPO_OWNER_NAME_DASH}-qa-deployer access_token | ARTIFACTORY_DEPLOY_PASSWORD;
-            development/kv/data/sign key | GPG_SIGNING_KEY;
-            development/kv/data/sign passphrase | GPG_SIGNING_PASSPHRASE;
-
-      - name: GPG-sign bundle
-        env:
-          GPG_SIGNING_KEY: ${{ fromJSON(steps.secrets.outputs.vault).GPG_SIGNING_KEY }}
-          GPG_SIGNING_PASSPHRASE: ${{ fromJSON(steps.secrets.outputs.vault).GPG_SIGNING_PASSPHRASE }}
-        run: |
-          set -euo pipefail
-          GNUPGHOME="$(mktemp -d)"
-          export GNUPGHOME
-          trap 'rm -rf "$GNUPGHOME"' EXIT
-          printf '%s' "$GPG_SIGNING_KEY" | gpg --batch --quiet --import
-          for bundle in dist/*.tar.gz; do
-            printf '%s' "$GPG_SIGNING_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
-              --passphrase-fd 0 --armor --detach-sign --output "${bundle}.asc" "$bundle"
-            gpg --batch --verify "${bundle}.asc" "$bundle"
-          done
+        run: node scripts/build-bundle.js dist
 
       - name: Upload bundle as workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: cursor-plugin-bundle
+          name: sonarqube-agent-plugins
           path: dist/
           if-no-files-found: error
-
-      - name: Setup JFrog CLI
-        uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
-        with:
-          version: 2.77.0
-
-      - name: Upload bundle to Artifactory
-        env:
-          ARTIFACTORY_URL: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_URL }}
-          ARTIFACTORY_DEPLOY_PASSWORD: ${{ fromJSON(steps.secrets.outputs.vault).ARTIFACTORY_DEPLOY_PASSWORD }}
-          PROJECT_VERSION: ${{ steps.project-version.outputs.PROJECT_VERSION }}
-          PROJECT: ${{ github.event.repository.name }}
-          BUILD_NUMBER: ${{ steps.get-build-number.outputs.BUILD_NUMBER }}
-          # Read by gh-action_release (via build info) to publish to binaries.sonarsource.com.
-          ARTIFACTS_TO_PUBLISH: org.sonarsource.agentplugins:sonarqube-agent-plugins:tar.gz
-        run: |
-          set -euo pipefail
-          jf config add repox \
-            --artifactory-url="${ARTIFACTORY_URL}" \
-            --access-token="${ARTIFACTORY_DEPLOY_PASSWORD}"
-          jf rt upload \
-            "dist/*" \
-            "${ARTIFACTORY_DEPLOY_REPO}/org/sonarsource/agentplugins/sonarqube-agent-plugins/${PROJECT_VERSION}/" \
-            --server-id=repox \
-            --flat=true \
-            --build-name="${PROJECT}" \
-            --build-number="${BUILD_NUMBER}" \
-            --module="org.sonarsource.agentplugins:${PROJECT}:${PROJECT_VERSION}"
-          jf rt build-collect-env "${PROJECT}" "${BUILD_NUMBER}"
-          jf rt build-publish "${PROJECT}" "${BUILD_NUMBER}"
-
-  promote:
-    name: Promote
-    runs-on: sonar-xs
-    needs: [build]
-    if: ${{ !cancelled() && !failure() && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch || startsWith(github.ref_name, 'branch-')) }}
-    steps:
-      - uses: SonarSource/ci-github-actions/promote@c3a85ac3a2f67f86966e2fb1fdf9a7c1bdc997dc # 2.2.0
-        env:
-          PROJECT_VERSION: ${{ needs.build.outputs.PROJECT_VERSION }}
-        with:
-          promote-pull-request: true

@@ -1,21 +1,33 @@
 #!/usr/bin/env node
 "use strict";
 
-// Builds the skills-only plugin bundle published to binaries.sonarsource.com.
-// The archive is reproducible (sorted entries, fixed mtime/owner/mode) and contains
-// only regular files and directories, so consumers can apply strict extraction rules.
+// Builds dist/sonarqube-agent-plugins.tar.gz from every git-tracked file, for attaching to
+// GitHub releases. The archive is reproducible (sorted entries, fixed mtime/owner/mode) and
+// contains only regular files and directories, so consumers can apply strict extraction rules.
+// The asset name is version-less so releases/latest/download/<name> always resolves.
 //
-// Usage: node scripts/build-bundle.js <version> [outDir]
+// Usage: node scripts/build-bundle.js [outDir]
 
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-const ARTIFACT_ID = "sonarqube-agent-plugins";
+const ASSET_NAME = "sonarqube-agent-plugins.tar.gz";
 const REPO_ROOT = path.resolve(__dirname, "..");
-const MANIFEST_REL = ".cursor-plugin/plugin.json";
-// Components the SonarQube CLI is allowed to install into ~/.cursor/plugins/local.
-const FORBIDDEN_MANIFEST_KEYS = ["mcpServers", "hooks", "rules", "agents", "commands"];
+const VERSIONED_MANIFESTS = [
+  "plugin.json",
+  "package.json",
+  ".cursor-plugin/plugin.json",
+  ".claude-plugin/plugin.json",
+  ".codex-plugin/plugin.json",
+  ".devin-plugin/plugin.json",
+  ".factory-plugin/plugin.json",
+];
+// Manifests Cursor reads, and default paths it auto-discovers, that must not load MCP servers or hooks.
+const CURSOR_MANIFESTS = ["plugin.json", ".cursor-plugin/plugin.json"];
+const CURSOR_FORBIDDEN_KEYS = ["mcpServers", "hooks"];
+const CURSOR_FORBIDDEN_PATHS = ["mcp.json", ".mcp.json", "hooks/hooks.json", "hooks.json"];
 const MAX_BUNDLE_BYTES = 5 * 1024 * 1024;
 const BLOCK = 512;
 
@@ -24,45 +36,51 @@ function fail(message) {
   process.exit(1);
 }
 
-function readManifest() {
-  const manifestPath = path.join(REPO_ROOT, MANIFEST_REL);
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  if (manifest.name !== "sonarqube") fail(`${MANIFEST_REL} must declare name "sonarqube".`);
-  const declared = FORBIDDEN_MANIFEST_KEYS.filter((key) => key in manifest);
-  if (declared.length > 0) {
-    fail(`${MANIFEST_REL} must stay skills-only; remove: ${declared.join(", ")}.`);
-  }
-  return manifest;
+function readJson(rel) {
+  return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), "utf8"));
 }
 
-/** Collects bundle paths (POSIX, repo-relative). Rejects symlinks and special files. */
-function collectEntries(manifest) {
-  const files = new Set([MANIFEST_REL, "LICENSE"]);
-  if (typeof manifest.logo === "string") files.add(path.posix.normalize(manifest.logo));
+function trackedFiles() {
+  const output = execFileSync("git", ["ls-files", "-z", "--cached"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+  });
+  return output.split("\0").filter(Boolean);
+}
 
-  const walk = (rel) => {
-    const stat = fs.lstatSync(path.join(REPO_ROOT, rel));
-    if (stat.isDirectory()) {
-      for (const child of fs.readdirSync(path.join(REPO_ROOT, rel))) {
-        if (child === ".DS_Store") continue;
-        walk(path.posix.join(rel, child));
-      }
-    } else if (stat.isFile()) {
-      files.add(rel);
-    } else {
-      fail(`${rel} is not a regular file or directory.`);
-    }
-  };
-  walk("skills");
-
-  for (const rel of files) {
-    if (rel.startsWith("../") || path.posix.isAbsolute(rel)) fail(`${rel} escapes the repository.`);
-    const stat = fs.lstatSync(path.join(REPO_ROOT, rel));
-    if (!stat.isFile()) fail(`${rel} is not a regular file.`);
+/** Every versioned manifest must agree; returns the shared version. */
+function checkVersions(files) {
+  const versions = new Map();
+  for (const rel of VERSIONED_MANIFESTS.filter((m) => files.has(m))) {
+    versions.set(rel, readJson(rel).version);
   }
+  const distinct = new Set(versions.values());
+  if (distinct.size !== 1) {
+    const details = [...versions].map(([rel, v]) => `${rel}=${v}`).join(", ");
+    fail(`manifest versions differ: ${details}`);
+  }
+  const [version] = distinct;
+  if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`version "${version}" is not MAJOR.MINOR.PATCH.`);
+  return version;
+}
 
+function checkCursorSurface(files) {
+  for (const rel of CURSOR_MANIFESTS.filter((m) => files.has(m))) {
+    const declared = CURSOR_FORBIDDEN_KEYS.filter((key) => key in readJson(rel));
+    if (declared.length > 0) fail(`${rel} must not declare ${declared.join(", ")}.`);
+  }
+  const present = CURSOR_FORBIDDEN_PATHS.filter((rel) => files.has(rel));
+  if (present.length > 0) fail(`Cursor would auto-load: ${present.join(", ")}.`);
+}
+
+/** Directory and file entries, sorted. Rejects symlinks, submodules, and special files. */
+function collectEntries(files) {
   const dirs = new Set();
   for (const rel of files) {
+    if (rel.split("/").includes("..") || path.posix.isAbsolute(rel)) {
+      fail(`${rel} escapes the repository.`);
+    }
+    if (!fs.lstatSync(path.join(REPO_ROOT, rel)).isFile()) fail(`${rel} is not a regular file.`);
     for (let dir = path.posix.dirname(rel); dir !== "."; dir = path.posix.dirname(dir)) {
       dirs.add(dir);
     }
@@ -122,19 +140,20 @@ function buildTar(entries) {
 }
 
 function main() {
-  const [version, outDirArg = "dist"] = process.argv.slice(2);
-  if (!version || !/^\d+\.\d+\.\d+(\.\d+)?$/.test(version)) {
-    fail("usage: node scripts/build-bundle.js <version> [outDir]");
-  }
-  const entries = collectEntries(readManifest());
+  const [outDirArg = "dist"] = process.argv.slice(2);
+  const files = new Set(trackedFiles());
+  const version = checkVersions(files);
+  checkCursorSurface(files);
+  const entries = collectEntries(files);
   const gzipped = zlib.gzipSync(buildTar(entries), { level: 9 });
   if (gzipped.length > MAX_BUNDLE_BYTES) fail(`bundle exceeds ${MAX_BUNDLE_BYTES} bytes.`);
 
   const outDir = path.resolve(REPO_ROOT, outDirArg);
   fs.mkdirSync(outDir, { recursive: true });
-  const outFile = path.join(outDir, `${ARTIFACT_ID}-${version}.tar.gz`);
-  fs.writeFileSync(outFile, gzipped);
-  console.log(`${outFile} (${entries.length} entries, ${gzipped.length} bytes)`);
+  fs.writeFileSync(path.join(outDir, ASSET_NAME), gzipped);
+  // Lets CI read the release version without re-parsing manifests.
+  fs.writeFileSync(path.join(outDir, "VERSION"), `${version}\n`);
+  console.log(`${ASSET_NAME} ${version} (${entries.length} entries, ${gzipped.length} bytes)`);
 }
 
 main();
