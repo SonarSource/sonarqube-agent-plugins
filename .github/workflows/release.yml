@@ -1,71 +1,30 @@
-name: Release
+name: sonar-release
 
-# Run manually from master once per sprint, after bumping the manifest versions.
-# Tags the commit with the manifest version and publishes it as the latest GitHub release,
-# with the bundle attached under a fixed name for releases/latest/download/.
+# Run manually with the full version of a promoted master build (e.g. 2.8.0.42), after bumping
+# the manifest versions. Creates the GitHub release, promotes the Repox build, and publishes the
+# signed bundle to binaries.sonarsource.com/Distribution/sonarqube-agent-plugins/.
 on:
   workflow_dispatch:
     inputs:
+      version:
+        type: string
+        description: Full version including build number (e.g. 2.8.0.42)
+        required: true
       dryRun:
         type: boolean
-        description: Build and validate without creating the tag or release
+        description: Flag to enable the dry-run execution
         default: false
         required: false
 
-concurrency:
-  group: release
-  cancel-in-progress: false
-
-permissions:
-  contents: read
-
 jobs:
   release:
-    name: Publish GitHub release
-    runs-on: sonar-xs
     permissions:
-      contents: write # create the tag and release
-    steps:
-      - name: Require the default branch
-        if: ${{ github.ref_name != github.event.repository.default_branch }}
-        run: |
-          echo "::error::Releases must run from ${{ github.event.repository.default_branch }}, not ${{ github.ref_name }}."
-          exit 1
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-
-      - name: Build bundle
-        id: bundle
-        run: |
-          set -euo pipefail
-          node scripts/build-bundle.mjs dist
-          echo "VERSION=$(cat dist/VERSION)" >> "$GITHUB_OUTPUT"
-
-      - name: Check the version is unreleased
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.bundle.outputs.VERSION }}
-        run: |
-          set -euo pipefail
-          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
-            echo "::error::$VERSION is already released. Bump the manifest versions first."
-            exit 1
-          fi
-
-      - name: Publish release
-        if: ${{ !inputs.dryRun }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.bundle.outputs.VERSION }}
-        run: |
-          set -euo pipefail
-          # Releases are immutable once published, so attach the asset while still a draft.
-          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$VERSION" --generate-notes --draft
-          gh release upload "$VERSION" dist/sonarqube-agent-plugins.tar.gz --repo "$GITHUB_REPOSITORY"
-          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      id-token: write
+      contents: write
+    uses: SonarSource/gh-action_release/.github/workflows/main.yaml@bf4faffefea8fce5e434a3b185d2ac03fba5592c # 7.7.1
+    with:
+      version: ${{ inputs.version }}
+      dryRun: ${{ inputs.dryRun }}
+      publishToBinaries: true
+      slackChannel: C02E6L5C01H # squad-devex-private
+      skipJavascriptReleasabilityChecks: true

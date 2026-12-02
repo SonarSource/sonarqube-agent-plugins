@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
-// Builds dist/sonarqube-agent-plugins.tar.gz from every git-tracked file, for attaching to
-// GitHub releases. The archive is reproducible (sorted entries, fixed mtime/owner/mode) and
-// contains only regular files and directories, so consumers can apply strict extraction rules.
-// The asset name is version-less so releases/latest/download/<name> always resolves.
+// Builds dist/sonarqube-agent-plugins-<version>.tar.gz from every git-tracked file, for
+// publication to binaries.sonarsource.com. The archive is reproducible (sorted entries, fixed
+// mtime/owner/mode) and contains only regular files and directories, so consumers can apply
+// strict extraction rules.
 //
-// Usage: node scripts/build-bundle.mjs [outDir]
+// Usage: node scripts/build-bundle.mjs [outDir] [artifactVersion]
+// artifactVersion is the manifest version plus a build number (e.g. 2.8.0.42); it defaults to
+// the manifest version for local builds.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -13,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
-const ASSET_NAME = "sonarqube-agent-plugins.tar.gz";
+const ARTIFACT_ID = "sonarqube-agent-plugins";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VERSIONED_MANIFESTS = [
   "plugin.json",
@@ -180,9 +182,16 @@ function buildTar(entries) {
 }
 
 function main() {
-  const [outDirArg = "dist"] = process.argv.slice(2);
+  const [outDirArg = "dist", artifactVersionArg] = process.argv.slice(2);
   const files = new Set(trackedFiles());
   const version = checkVersions(files);
+  const artifactVersion = artifactVersionArg ?? version;
+  const buildNumber = artifactVersion.slice(version.length + 1);
+  const isVersionWithBuild =
+    artifactVersion.startsWith(`${version}.`) && /^\d+$/.test(buildNumber);
+  if (artifactVersion !== version && !isVersionWithBuild) {
+    fail(`artifact version "${artifactVersion}" must be ${version} followed by a build number.`);
+  }
   checkCursorSurface(files);
   const entries = collectEntries(files);
   const gzipped = zlib.gzipSync(buildTar(entries), { level: GZIP_LEVEL });
@@ -190,10 +199,9 @@ function main() {
 
   const outDir = path.resolve(REPO_ROOT, outDirArg);
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, ASSET_NAME), gzipped);
-  // Lets CI read the release version without re-parsing manifests.
-  fs.writeFileSync(path.join(outDir, "VERSION"), `${version}\n`);
-  console.log(`${ASSET_NAME} ${version} (${entries.length} entries, ${gzipped.length} bytes)`);
+  const fileName = `${ARTIFACT_ID}-${artifactVersion}.tar.gz`;
+  fs.writeFileSync(path.join(outDir, fileName), gzipped);
+  console.log(`${fileName} (${entries.length} entries, ${gzipped.length} bytes)`);
 }
 
 main();
