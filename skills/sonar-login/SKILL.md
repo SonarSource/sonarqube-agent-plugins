@@ -1,12 +1,14 @@
 ---
 name: sonar-login
-description: "Logs sonarqube-cli in to SonarQube Cloud or SonarQube Server: checks the current login, asks for the connection type, and builds the `sonar auth login` command for the user to run. Use when the user asks to login, login or re-authenticate to SonarQube, when a `sonar` command reports that it is not logged in, or when another skill needs a login."
+description: "Logs sonarqube-cli in to SonarQube Cloud or SonarQube Server: checks the current login, asks for the connection type, and builds the `sonar auth login` command for the user to run. Use when the user asks to login, login or re-authenticate to SonarQube, when a `sonar` command reports that it is not logged in, or when another skill needs a CLI login. Not for hosted MCP connections, which sign in through OAuth in the agent's connection settings (use sonar-integrate)."
 allowed-tools: Bash(sonar:*)
 ---
 
 # SonarQube — Login
 
 Make sure **sonarqube-cli** is logged in, and report the connected server, plus the organization for SonarQube Cloud (a SonarQube Server login has none). The login opens a browser, so the user runs it: never run `sonar auth login` yourself, and never ask the user to paste a token into the chat.
+
+This skill authenticates the SonarQube CLI only. A hosted MCP connection signs in through OAuth in the agent's own connection settings and does not use this skill: for that, follow the sonar-integrate skill.
 
 Interaction rule: for every finite decision, always present predefined selector options (single-choice or multi-choice as appropriate) instead of asking for free-form text. If the user gives an invalid answer, re-show the same selector.
 
@@ -35,7 +37,8 @@ When there's no server or connection type to use, ask the user to select one:
 
 1. SonarQube Cloud - EU (default)
 2. SonarQube Cloud - US
-3. Self-hosted SonarQube Server
+3. SonarQube Cloud - AU
+4. Self-hosted SonarQube Server
 
 Collect what the scenario needs, and validate it before putting it into the command. If a value fails, tell the user what was rejected and ask again.
 
@@ -43,6 +46,7 @@ Collect what the scenario needs, and validate it before putting it into the comm
 | ------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------- |
 | SonarQube Cloud — EU (default) | organization key (e.g. `my-org`)                              | `^[a-zA-Z0-9_\-]+$`                                     |
 | SonarQube Cloud — US           | organization key + confirm US region (`https://sonarqube.us`) | `^[a-zA-Z0-9_\-]+$`                                     |
+| SonarQube Cloud — AU           | organization key + confirm AU region (`https://sonarqube.au`) | `^[a-zA-Z0-9_\-]+$`                                     |
 | SonarQube Server               | server URL (e.g. `https://sonarqube.yourcompany.com`)         | `http://` or `https://` URL, no spaces, quotes or `;&|` |
 
 Build the login command and show it to the user. In authentication-only mode, follow the flag and compatibility guidance above:
@@ -51,6 +55,7 @@ Build the login command and show it to the user. In authentication-only mode, fo
 | -------------------- | ------------------------------------------------------- |
 | SonarQube Cloud — EU | `sonar auth login -o <org-key>`                         |
 | SonarQube Cloud — US | `sonar auth login -o <org-key> -s https://sonarqube.us` |
+| SonarQube Cloud — AU | `sonar auth login -o <org-key> -s https://sonarqube.au` |
 | SonarQube Server     | `sonar auth login -s <server-url>`                      |
 
 Apply the authentication-only option to the prepared-target command as well. Then tell the user:

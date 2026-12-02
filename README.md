@@ -10,15 +10,14 @@ SonarQube combines deterministic checks with AI-assisted workflows so quality ru
 
 The Plugin helps agents connect to [SonarQube CLI](https://cli.sonarqube.com/) and [SonarQube MCP Server](https://docs.sonarsource.com/sonarqube-mcp-server) for issue detection, checking project metrics such as test coverage and duplications, fetch dependency risks, etc. Claude Code, Copilot CLI, Codex, Antigravity, Devin, Pi, and OpenCode (through SonarQube CLI) install agent hooks for secrets scanning and, when entitled, Vortex analysis.
 
-How to use: Run `/sonarqube:sonar-integrate` after installation to walk through setup — CLI installation, authentication, and wiring up the MCP Server and hooks. From there, use slash commands like `/sonarqube:sonar-quality-gate` to check quality gates or interact naturally with prompts like "analyze my code for issues," "show open SonarQube findings," or "check my coverage." With Vortex analysis enabled, verification happens automatically after each edit with no manual invocation required.
+How to use: Run `/sonarqube:sonar-integrate` after installation for guided setup: CLI integration and hooks locally, or a hosted MCP connection in cloud environments. From there, use slash commands like `/sonarqube:sonar-quality-gate` to check quality gates or interact naturally with prompts like "analyze my code for issues," "show open SonarQube findings," or "check my coverage." With Vortex analysis enabled, verification happens automatically after each edit with no manual invocation required.
 
 ## Prerequisites
 
 - A SonarQube account (**SonarQube Cloud**, **Server**, or **Community Build**). Some features (for example Vortex analysis) depend on your SonarQube Cloud organization settings.
-- **[SonarQube CLI](https://cli.sonarqube.com/)** (`sonar`) on your machine.
-- A **container runtime** (Docker, Podman, or Nerdctl) for the MCP server image.
+- **[SonarQube CLI](https://cli.sonarqube.com/)** (`sonar`) on your machine for local analysis and full integration.
 
-Authenticate once with **`sonar auth login`** (browser flow; credentials stay in your OS keychain). The MCP server uses that login.
+For CLI integration, authenticate once with **`sonar auth login`** (browser flow; credentials stay in your OS keychain). The CLI-managed MCP server uses that login.
 
 Check auth anytime:
 
@@ -36,7 +35,7 @@ sonar auth status
 sonar integrate claude        # Claude Code: MCP, hooks, secrets scanning, etc.
 sonar integrate copilot       # GitHub Copilot CLI: MCP, hooks, secrets scanning, etc.
 sonar integrate codex         # Codex: MCP, hooks, secrets scanning, Vortex analysis hook
-sonar integrate antigravity   # Antigravity: hooks, instructions, CAG, MCP patch (after plugin install)
+sonar integrate antigravity   # Antigravity: hooks, instructions, CAG, MCP (after plugin install)
 sonar integrate cursor        # Cursor: MCP, secret-scanning hooks, Vortex analysis instructions
 sonar integrate devin         # Devin: MCP, hooks, secrets scanning, Vortex analysis
 sonar integrate pi            # Pi: MCP, hooks, secrets scanning, Vortex analysis
@@ -68,6 +67,7 @@ claude plugin install sonarqube@claude-plugins-official
 |----------------------|---------------------------------------------------------|
 | SonarQube Cloud (EU) | `sonar auth login -o <org-key>`                         |
 | SonarQube Cloud (US) | `sonar auth login -o <org-key> -s https://sonarqube.us` |
+| SonarQube Cloud (AU) | `sonar auth login -o <org-key> -s https://sonarqube.au` |
 | SonarQube Server     | `sonar auth login -s <server-url>`                      |
 
 Optional: add **`sonar-project.properties`** in the project root with `sonar.projectKey`, sources, etc.
@@ -92,7 +92,7 @@ Same workflows as **[Usage](#usage)** once MCP is connected.
 
 ## Cursor
 
-**`.cursor-plugin/`** with MCP via **`mcp.json`**.
+Plugin bundle: **`.cursor-plugin/`**.
 
 1. Install **SonarQube** plugin through [Cursor's marketplace](https://cursor.com/marketplace/sonarsource):
 
@@ -106,15 +106,15 @@ Same workflows as **[Usage](#usage)** once MCP is connected.
 
 ## Antigravity
 
-Repo-root plugin: **`plugin.json`**, **`mcp_config.json`**, **`rules/sonarqube.md`**, and shared **`skills/`**. Hooks and managed instructions are **not** in the plugin bundle—they are installed by **`sonar integrate antigravity`**.
+Repo-root plugin: **`plugin.json`**, **`rules/sonarqube.md`**, and shared **`skills/`**. Run **`sonar integrate antigravity`** to configure MCP, hooks, and managed instructions.
 
 ### Recommended flow (full integration)
 
 ```bash
-# 1. Plugin bundle — skills, rules, MCP
+# 1. Plugin bundle: skills and rules
 agy plugin install https://github.com/SonarSource/sonarqube-agent-plugins
 
-# 2. Auth + hooks / instructions / CAG / MCP patch
+# 2. Auth + hooks / instructions / CAG / MCP
 sonar auth login
 sonar integrate antigravity
 ```
@@ -137,7 +137,7 @@ Same workflows as **[Usage](#usage)** once MCP is connected.
 
 ## Factory Droid
 
-**`.factory-plugin/`** with MCP via **`mcp.json`** and the reviewer in **`droids/`**. No hooks: secrets scanning and Vortex analysis hooks are not available in Droid.
+**`.factory-plugin/`** with the reviewer in **`droids/`**. No hooks: secrets scanning and Vortex analysis hooks are not available in Droid.
 
 1. Install the plugin from the SonarSource marketplace:
 
@@ -148,7 +148,7 @@ droid plugin install sonarqube@sonarqube-agent-plugins
 
    Droid names the marketplace after the repository, not after the `name` in `marketplace.json`, so the plugin is `sonarqube@sonarqube-agent-plugins`.
 
-2. Run **`sonar auth login`**, or invoke the `/sonarqube:sonar-integrate` skill.
+2. Invoke the `/sonarqube:sonar-integrate` skill to set up the connection.
 
 <!-- Maintainers: droids/sonarqube-reviewer.md is the Droid version of agents/sonarqube-reviewer.agent.md. With its own manifest, Droid no longer imports agents/, so the droid keeps Factory frontmatter (Factory tool IDs, mcpServers) and the same body. Its Execute is unrestricted because Factory cannot scope commands per droid; without it the reviewer could not run git diff or sonar. It has no edit tools. Keep the bodies identical, and bump .factory-plugin/ with the other manifests at each release. -->
 
@@ -156,7 +156,7 @@ droid plugin install sonarqube@sonarqube-agent-plugins
 
 ## Devin
 
-**`.devin-plugin/`** with MCP via **`mcp.json`**.
+Plugin bundle: **`.devin-plugin/`**.
 
 1. Install the plugin from GitHub:
 
