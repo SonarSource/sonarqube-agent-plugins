@@ -1,66 +1,36 @@
 # Local CLI integration
 
-## Step 1: Install or update sonarqube-cli
+Guide the user through installing **sonarqube-cli** if needed, signing in, and setting up SonarQube for their agent. If this skill was invoked during an explicit SonarQube task, keep the original request, repository, and analysis scope in context so you can return to it.
 
-Invoke the sonar-install-cli skill to install the CLI if missing or update it if already installed. It reports **installed**, **up to date**, **not updated** or **not installed**.
+For a blocked check that only needs CLI credentials, use the sonar-login skill in **authentication-only** mode and resume the check. Continue with agent setup or repair when the user asks for it or approves the specific changes. For MCP recovery, confirm the current agent and explain that setup can change its global MCP configuration and install persistent secrets and analysis hooks.
 
-- **Installed**, **up to date** or **not updated:** the CLI is available. Continue to Step 2.
-- **Not installed** (for any reason): follow [hosted MCP setup](cloud.md), but configure the current local agent yourself from its own MCP docs instead of using the agent references there. Then stop; skip the rest of this reference.
+### Step 1 — Check the CLI and the current agent
 
----
+Run `sonar --version`. If the CLI is missing or the user requests an update, invoke the sonar-install-cli skill. On **not installed**, follow [hosted MCP setup](cloud.md) using this local agent's MCP configuration and stop the local flow.
 
-## Step 2: Login
+For Factory Droid and Kiro, use the sonar-login skill in authentication-only mode. In Factory Droid, reuse the user-scoped `sonarqube` MCP entry or add it with command `sonar` and arguments `["run", "mcp"]`. In Kiro, enable the SonarQube power if needed. Then continue with the original request.
 
-Invoke the sonar-login skill. It checks `sonar auth status`, and when the CLI is not logged in, builds the `sonar auth login` command for the user to run and verifies the login. Once it reports a successful login (the connected server, plus the organization for SonarQube Cloud), continue to Step 3. If the user stops without logging in, stop here too.
+For other agents, run `sonar system status --format json`. Find your agent's subcommand ID in `pendingIntegrations` (`claude`, `copilot`, `codex`, `cursor`, `antigravity`, `devin`, `pi`, or `opencode`). A matching entry means the agent already has setup in progress. An older CLI without this report uses the manual flow in Steps 2 and 3. If a previously available status check fails or returns unreadable data, report the error before making installation changes.
 
----
+### Step 2 — Sign in
 
-## Step 3: Agent-specific integration
+Invoke the sonar-login skill. Pass it the current agent's pending entry if present so it can guide the user to the prepared connection. For setup or repair limited to this agent, use authentication-only mode. A normal login can activate all agents prepared for the same connection, so use it for prepared setup only if the user agrees to that scope. Continue once this agent can use the requested login. If the user signed in successfully but this agent still uses environment overrides, ask them to restart or resume in the environment with the saved login. Give them a short prompt to resume the original request in the same repository with the same scope. If the user declines, stop and tell them they can pick up setup later.
 
-For the current agent, run this command yourself using a shell command:
+### Step 3 — Check that integration finished
 
-```bash
-sonar integrate <agent> --non-interactive
-```
+For CLI-managed agents, read `sonar system status --format json` again after sign-in. Use `claude-code` and `copilot-cli` when looking for Claude Code and Copilot CLI in the installed `integrations` list. For other agents, the installed IDs match their subcommand IDs.
 
-Use the current agent's name: `claude`, `copilot`, `codex`, `cursor`, `antigravity`, `devin`, `pi`, or `opencode`.
+- **Still preparing.** If the prepared entry remains, verify the saved login matches the prepared connection. With approval for this agent, ask the user to run `sonar integrate <agent>` in their terminal and check status again.
+- **Already integrated.** Reuse the current setup unless the user requested reconfiguration or approved an MCP repair. In either of those cases, ask the user to run `sonar integrate <agent>` in their terminal and use the customization choices to preserve their existing feature preferences while repairing MCP.
+- **New agent.** With approval for this agent, run `sonar integrate <agent> --non-interactive` with its subcommand ID. On an older CLI, use the same sign-in-then-integrate flow and reuse any installed integration the CLI reports.
+- **Activation could not be confirmed.** If a previously pending entry disappears without an installed integration, or status cannot be read after preparation was detected, tell the user and stop.
 
-Exceptions:
+### Step 4 — Continue the original request
 
-- **Cursor:** After the command completes, tell the user to open **Customize**, find the `sonarqube` MCP server, and turn on its toggle.
-- **Factory Droid:** Use the agent's MCP settings to add a user-scoped `sonarqube` server with command `sonar` and arguments `["run", "mcp"]`. Reuse an existing entry if present.
+If the original request can run with the authenticated CLI, continue with the same repository, files, and scope. Otherwise, address the prerequisite blocking the request.
 
-After integration, run `sonar system status`. If it lists `MCP Runtime: NOT READY` or a recommendation that the SonarQube MCP Server cannot start, relay that recommendation to the user and ask them to fix it (for example, start their container runtime). Ignore unrelated recommendations. Then ask the user to restart the agent session to load the integration.
+- After a fresh setup or repair, check `sonar system status` for MCP readiness and relay any relevant recommendation. In Cursor, ask the user to enable `sonarqube` in **Customize**. If OpenCode analysis plugins are inactive, ask the user to upgrade to OpenCode 2.0 or later.
+- If SonarQube cannot resolve the requested project, use the project key the user supplied for the check. If it needs a binding, offer `sonar link` to select an existing project. Use the sonar-onboard skill when the user wants to onboard the repository.
+- If the current session needs to reload its configuration, ask the user to restart or reload the agent. Give them a short prompt they can use to resume the original request with the same scope.
 
----
-
-## Summary message
-
-After all steps complete, print a summary:
-
-```
-✅ SonarQube integration is ready.
-
-  sonarqube-cli:     up to date
-  Authentication:    token stored in system keychain
-  Integration:       configured
-
-Restart the current agent session to load the configuration.
-
-You can verify at any time with:  sonar auth status
-To refresh CLI + wiring later:    invoke the sonar-integrate skill again
-```
-
-For **Cursor**, insert this message before the restart instruction:
-
-```
-Enable the sonarqube MCP server in Cursor Customize before restarting.
-```
-
-If sonar-install-cli reported **installed** in Step 1, replace the `sonarqube-cli` summary line with `sonarqube-cli: installed`.
-
-If it reported **not updated** in Step 1, adjust the summary: omit the `sonarqube-cli` line or state that the CLI was not updated and suggest the manual upgrade command sonar-install-cli returned for its install route.
-
-If `sonar system status` reported that the SonarQube MCP Server cannot start in Step 3, replace the first line with `⚠️ SonarQube integration needs attention.` and the `Integration` line with `Integration:       configured, MCP server not ready`, then repeat the recommendation you relayed.
-
-If any other step failed, note it clearly and suggest the corrective action.
+For an explicit setup request, summarize sign-in, integration status, and any remaining action. For a check that prompted setup, return to the check and report its result. An empty findings list is a successful result when analysis actually ran. If analysis was skipped or failed, explain why and how to continue.
