@@ -280,6 +280,16 @@ MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqub
 /sonarqube:sonar-fix-issue python:S2077 src/auth/login.py:34
 ```
 
+#### Architecture
+
+```
+/sonarqube:sonar-architecture
+```
+
+Read analyzed architecture and findings, or apply explicit model and directive edits. The skill uses
+SonarQube MCP when it exposes the required operation. The CLI path works with SonarQube Cloud and,
+with a compatible CLI build, SonarQube Server 2026.6 or later.
+
 #### Quality gate / analyze / coverage / duplication / dependency risks
 
 ```
@@ -298,6 +308,7 @@ MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqub
 
 /sonarqube:sonar-dependency-risks
 /sonarqube:sonar-dependency-risks my-project --pr 42
+/sonarqube:sonar-dependency-risks Scan the dependencies in my local checkout
 
 /sonarqube:sonar-triage-dependency-risks
 /sonarqube:sonar-triage-dependency-risks my-project --branch main --fix

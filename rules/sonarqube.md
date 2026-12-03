@@ -75,6 +75,16 @@ Use the `vortex` toolset for advanced analysis. The `analysis` toolset is requir
 
 **What to do:** Invoke the `sonar-duplication` skill end-to-end for the duplicated-files list and per-file duplication blocks.
 
+### Architecture
+**Example user requests:**
+- "Show the current architecture of this project"
+- "List architecture deviations and smells"
+- "Allow `ui` to depend on `domain`"
+
+**What to do:** Invoke the `sonar-architecture` skill. Use the advertised SonarQube MCP tools or a
+compatible CLI. Preview every write and apply only after confirmation. Writes require
+Administer Architecture permission.
+
 ### Dependency Risks (SCA)
 **Example user requests:**
 - "Are there any vulnerable dependencies?"
