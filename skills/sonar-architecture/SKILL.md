@@ -75,11 +75,16 @@ The write replaces the complete intended model; omitted content is removed.
 
 1. Obtain the complete intended export without component, depth or language filters. Use the
    MCP `intended` target or the JSON format advertised by `sonar architecture intended get --help`.
-   Retain all perspectives and the exported revision as the base for the edit.
-2. Apply only the edits the user specified. If groups, patterns or constraints are unspecified,
-   ask for them rather than designing a model.
+   Keep the export and its revision as the base for the edit. If the read warns about an invalid
+   stored model, show the warning. The API accepts one perspective per language. If a legacy
+   export contains several for one language, ask the user which to keep or how to combine them
+   before previewing, unless the requested edit already specifies the correction.
+2. Edit a copy of the complete export. Include only the requested edits and any legacy
+   perspective correction the user approved. Ask the user to specify any missing groups, patterns
+   or constraints needed for the edit.
 3. Use the preview option advertised by `architecture_set` or `sonar architecture intended set --help`.
-   Retain the whole export and its revision. A revision supplied separately must match the exported one.
+   Submit the complete edited model with the revision from the export. A separately supplied
+   revision must match the exported one.
 4. Show the returned diff and warnings. Apply only after the user confirms that preview, using
    exactly the approved model and revision.
 5. Read the saved intended architecture to verify the result. It takes effect from the project's
@@ -98,18 +103,17 @@ tree. If a physical mapping is ambiguous or the necessary artifacts are unavaila
 constructing it. The clients report discovery-backed warnings without moving groups or rewriting
 patterns. An unavailable discovery check is not proof that a pattern matches.
 
-Constraint endpoints name full intended group keys, not discovery component keys. Check both
-endpoints against the same perspective. Self-references and nonexistent or ambiguous exact keys
-are rejected. Public wildcard selectors and descendants of imported patterns remain server-resolved.
+Use the exact, slash-joined intended group keys for both constraint endpoints. They must identify
+two distinct siblings in the same perspective. A group that imports a pattern (`patternId`)
+can be an endpoint. Wildcard selectors and descendants of an imported group are invalid endpoints.
 
 Clearing a stored intended resource requires its exported revision; preview it before applying.
-Never use partial or truncated input, discard perspectives to fit the API, or remove a revision
-to bypass a conflict. On a stale revision, read again and reapply only the specified edits before
-a new preview and confirmation.
+Keep every perspective unaffected by the requested edit or a user-approved legacy correction.
+Start from a complete export and keep its revision. If the revision is stale, restart at step 1
+with a fresh export and get confirmation on the new preview.
 
-The clients write the complete set of language/type perspectives. Failed writes are checked
-by a read and are never automatically rolled back. A concurrent change after preflight can
-still race the write. Preserve public labels, descriptions and patternId import links. The server resolves linked
+The clients check failed writes with a read and never automatically roll them back. A concurrent
+change after preflight can still race the write. Preserve public labels, descriptions and patternId import links. The server resolves linked
 groups; submitted expanded children do not replace the referenced pattern. Unknown fields omitted
 by the public export cannot be preserved. Include these
 returned warnings when presenting the preview.
