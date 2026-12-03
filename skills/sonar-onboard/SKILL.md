@@ -29,7 +29,7 @@ sonar-onboard --monorepo             # onboard several project roots of a monore
 ## Guardrails
 
 - Always pass `--non-interactive`: a prompt would wait for input you cannot type. When `sonar init` needs an answer, it stops and names the flags that would answer it.
-- Only two ways to onboard exist: **link** an existing project (`--link`) or **bind**, creating a SonarQube Cloud project imported from the repository (`--bind`). Never pass or suggest any other way.
+- Only two ways to onboard exist: **link** an existing project (`--link`) or **bind**, creating a project imported from the repository's DevOps platform (`--bind`), on SonarQube Cloud or SonarQube Server. Never pass or suggest any other way.
 - Never create or link a project without the user confirming a `--dry-run` preview of that exact command.
 - Never run `sonar auth login`, organization creation or a browser authorization yourself, and never ask the user to paste a token into the chat.
 - Never suggest `--bind` for a repository that `sonar init` found an existing project for: it only offers `--link` then, and refuses to create a second project. If the user wants a separate project, tell them `sonar init` does not create one for a repository that already has a project.
@@ -44,6 +44,7 @@ Validate every value before interpolating it into a command. If a value fails, s
 | project key (`--link`, `--root`)     | `^[a-zA-Z0-9_\-\.:]+$`, with at least one non-digit                                   |
 | `--path`, `--root` path              | relative path matching `^[a-zA-Z0-9_.][a-zA-Z0-9_\-./]*$`, without `..`               |
 | organization key (`sonar auth org`)  | `^[a-zA-Z0-9_\-]+$`                                                                   |
+| DevOps platform setting (`--dop-setting`) | a key copied exactly from the `Available keys:` list `sonar init` printed; pass it single-quoted, and reject one containing a quote or a line break |
 
 ## Instructions
 
@@ -75,10 +76,18 @@ Only an interactive `sonar init` can create a first organization. Ask the user t
 
 Present only the options `sonar init` named, as a single-choice selector, in the user's terms. Whenever `--bind` is among them, list it first and label it **(Recommended)**; never mark `--link <key>` as recommended over it.
 
-- **`--bind`** — create a new SonarQube Cloud project imported from the repository's DevOps platform. The server analyzes it automatically.
+- **`--bind`** — create a new project imported from the repository's DevOps platform. On SonarQube Cloud, it is analyzed automatically.
 - **`--link`** — reuse the existing project found for this repository. **`--link <key>`** reuses a project the user names. If the user does not know the key, suggest `sonar.projectKey` from `sonar-project.properties` when that file exists, or invoke the sonar-list-projects skill.
 
-When `sonar init` names only `--link <key>` (no SonarQube Cloud connection, no git remote, or a remote that is not on GitHub, Azure DevOps, GitLab.com or Bitbucket Cloud; self-hosted GitLab, Bitbucket Server and Azure DevOps Server remotes are not bound), the only way forward is to link a project that already exists. If the user has none, tell them `sonar init` cannot create a project for this directory, then go to Step 7.
+When `sonar init` names only `--link <key>` (no git remote, no DevOps platform integration on SonarQube Server, or a remote that is not on GitHub, Azure DevOps, GitLab.com or Bitbucket Cloud; self-hosted GitLab, Bitbucket Server and Azure DevOps Server remotes are not bound), the only way forward is to link a project that already exists. If the user has none, tell them `sonar init` cannot create a project for this directory, then go to Step 7.
+
+#### SonarQube Server
+
+On SonarQube Server, `--bind` imports the repository through a DevOps platform integration that an administrator configured. Act on what `sonar init` reports for it:
+
+- `Several DevOps platform settings are configured: pass --dop-setting <key> to choose one.` — offer the `Available keys` it printed as a single-choice selector, validate the chosen key, and pass `--dop-setting <key>` on every later run, dry runs included. Never pass `--dop-setting` on SonarQube Cloud, which rejects it.
+- `No DevOps platform integration is configured on this SonarQube Server.`, an unsupported SonarQube Server version, or a missing `Create Projects` permission — relay the message and its hint: only an administrator can fix them. Offer `--link <key>` instead, or go to Step 7.
+- A DevOps platform personal access token that is not connected yet — see Step 5.4.
 
 #### Monorepo
 
@@ -91,15 +100,15 @@ Only for a monorepo the user asked for or chose in Step 1.1 (see Guardrails). A 
    - **Bind to the repository** (`--bind`) **(Recommended)** — only when binding is possible. All new roots are created in one import from the DevOps platform. Onboarding does not start their analysis.
    - **Only map existing projects** (bare `--link`) — never creates a project; roots without one are skipped.
 
-   When binding is not possible, do not ask: use bare `--link`, and say which roots cannot be onboarded because they have no existing project. When every chosen root has a project, do not ask either: use bare `--link`.
+   When binding is not possible, for example on SonarQube Server, which binds single projects only, do not ask: use bare `--link`, and say which roots cannot be onboarded because they have no existing project. When every chosen root has a project, do not ask either: use bare `--link`.
 5. Pass `--monorepo`, the chosen flag and one `--root` per chosen root. Always pass the flag: without it, a non-interactive run fails every root that has no project yet. `--link <key>` does not apply with `--monorepo`; name each root's key with `--root <path>=<key>` instead. Roots already mapped in `.sonar-config.json` are left as they are.
 
 ### Step 5 — Preview, confirm, then apply
 
-1. Run the chosen command with `--non-interactive --dry-run` yourself and show the user its `Would ...` lines: the project key and name, the organization, and any browser authorization it needs. For a monorepo, show each root under its section (`Would be created and bound to the repository`, `Would be mapped to the existing project`). If the preview says the organization is not linked to your DevOps platform yet, tell the user that applying will first need a browser authorization (item 4).
+1. Run the chosen command with `--non-interactive --dry-run` yourself and show the user its `Would ...` lines: the project key and name, the organization, and any browser authorization it needs. For a monorepo, show each root under its section (`Would be created and bound to the repository`, `Would be mapped to the existing project`). If the preview says the organization is not linked to your DevOps platform yet (SonarQube Cloud), or that a DevOps platform personal access token would first be connected in the browser (SonarQube Server), tell the user that applying will first need a browser authorization (item 4).
 2. Ask for confirmation with a selector: **Apply** / **Change the plan** / **Cancel**. On a change, go back to Step 4; on cancel, say nothing was created and go to Step 7.
 3. Run the same command without `--dry-run` yourself.
-4. If it stops because the organization is not linked to its DevOps platform (single project or `--monorepo --bind`), give the user the authorization link it printed, wait until they confirm they authorized it, then rerun the same command. If they decline the authorization, do not rerun it: offer a selector of **Link an existing project** (`--link <key>`, or `--root <path>=<key>` for a monorepo; back to Step 4, then Step 5 again) / **Cancel** (go to Step 7).
+4. If it stops because the organization is not linked to its DevOps platform (SonarQube Cloud, single project or `--monorepo --bind`), or because the DevOps platform personal access token is not connected, was rejected or timed out (SonarQube Server), give the user the link it printed, wait until they confirm they authorized it, then rerun the same command. If they decline the authorization, do not rerun it: offer a selector of **Link an existing project** (`--link <key>`, or `--root <path>=<key>` for a monorepo; back to Step 4, then Step 5 again) / **Cancel** (go to Step 7).
 5. For a monorepo, act on each root listed under `Failed` in the summary, then rerun the command with the adjusted roots (roots already mapped are skipped):
    - `Project '<key>' already exists, and nothing says whether <path> belongs to it` — the generated key belongs to an existing project. Map the root to it (`--root <path>=<key>`) without asking, and preview the adjusted command again from Step 5.1.
    - `--bind is unavailable` or `Repository '<slug>' cannot be bound` — relay the reason, then offer **Map it to an existing project** (validate the key, then `--root <path>=<key>`) / **Skip this root** / **Cancel** (go to Step 7).
