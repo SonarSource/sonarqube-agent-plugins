@@ -79,10 +79,12 @@ The write replaces the complete intended model; omitted content is removed.
    stored model, show the warning. The API accepts one perspective per language. If a legacy
    export contains several for one language, ask the user which to keep or how to combine them
    before previewing, unless the requested edit already specifies the correction.
-2. Apply only the edits the user specified. If groups, patterns or constraints are unspecified,
-   ask for them rather than designing a model.
+2. Edit a copy of the complete export. Include only the requested edits and any legacy
+   perspective correction the user approved. Ask the user to specify any missing groups, patterns
+   or constraints needed for the edit.
 3. Use the preview option advertised by `architecture_set` or `sonar architecture intended set --help`.
-   Retain the whole export and its revision. A revision supplied separately must match the exported one.
+   Submit the complete edited model with the revision from the export. A separately supplied
+   revision must match the exported one.
 4. Show the returned diff and warnings. Apply only after the user confirms that preview, using
    exactly the approved model and revision.
 5. Read the saved intended architecture to verify the result. It takes effect from the project's
@@ -106,9 +108,9 @@ two distinct siblings in the same perspective. A group that imports a pattern (`
 can be an endpoint. Wildcard selectors and descendants of an imported group are invalid endpoints.
 
 Clearing a stored intended resource requires its exported revision; preview it before applying.
-Keep every perspective outside the requested edit. Never use partial or truncated input or remove
-a revision to bypass a conflict. On a stale revision, read again and reapply only the specified
-edits before a new preview and confirmation.
+Keep every perspective unaffected by the requested edit or a user-approved legacy correction.
+Start from a complete export and keep its revision. If the revision is stale, restart at step 1
+with a fresh export and get confirmation on the new preview.
 
 The clients check failed writes with a read and never automatically roll them back. A concurrent
 change after preflight can still race the write. Preserve public labels, descriptions and patternId import links. The server resolves linked
