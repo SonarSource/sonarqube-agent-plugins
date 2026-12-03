@@ -34,6 +34,7 @@ sonar-onboard --monorepo             # onboard several project roots of a monore
 - Never run `sonar auth login`, organization creation or a browser authorization yourself, and never ask the user to paste a token into the chat.
 - Never suggest `--bind` for a repository that `sonar init` found an existing project for: it only offers `--link` then, and refuses to create a second project. If the user wants a separate project, tell them `sonar init` does not create one for a repository that already has a project.
 - Never delete or rewrite `.sonar-config.json`, projects or credentials to start over.
+- Do not commit, push or edit the CI pipeline file `sonar init` writes, or create the `SONAR_TOKEN` token, secret or variable it asks for, unless the user asks you to: they are the user's to review and add.
 - Never run `sonar integrate` or the sonar-integrate skill unless the user accepts it in Step 7. Every exit of this skill ends in Step 7, whether onboarding completed, was cancelled or failed, except when the user is not logged in.
 - Never treat the repository as a monorepo on your own: only when the user passed `--monorepo`, said it holds several projects, or chose it in Step 1.1 after detection found several build roots or unmapped ones.
 
@@ -76,7 +77,7 @@ Only an interactive `sonar init` can create a first organization. Ask the user t
 
 Present only the options `sonar init` named, as a single-choice selector, in the user's terms. Whenever `--bind` is among them, list it first and label it **(Recommended)**; never mark `--link <key>` as recommended over it.
 
-- **`--bind`** — create a new project imported from the repository's DevOps platform. On SonarQube Cloud, it is analyzed automatically.
+- **`--bind`** — create a new project imported from the repository's DevOps platform. On SonarQube Cloud, it is analyzed automatically. On SonarQube Server, it is analyzed by the CI pipeline (Step 5.1).
 - **`--link`** — reuse the existing project found for this repository. **`--link <key>`** reuses a project the user names. If the user does not know the key, suggest `sonar.projectKey` from `sonar-project.properties` when that file exists, or invoke the sonar-list-projects skill.
 
 When `sonar init` names only `--link <key>` (no git remote, no DevOps platform integration on SonarQube Server, or a remote that is not on GitHub, Azure DevOps, GitLab.com or Bitbucket Cloud; self-hosted GitLab, Bitbucket Server and Azure DevOps Server remotes are not bound), the only way forward is to link a project that already exists. If the user has none, tell them `sonar init` cannot create a project for this directory, then go to Step 7.
@@ -106,6 +107,7 @@ Only for a monorepo the user asked for or chose in Step 1.1 (see Guardrails). A 
 ### Step 5 — Preview, confirm, then apply
 
 1. Run the chosen command with `--non-interactive --dry-run` yourself and show the user its `Would ...` lines: the project key and name, the organization, and any browser authorization it needs. For a monorepo, show each root under its section (`Would be created and bound to the repository`, `Would be mapped to the existing project`). If the preview says the organization is not linked to your DevOps platform yet (SonarQube Cloud), or that a DevOps platform personal access token would first be connected in the browser (SonarQube Server), tell the user that applying will first need a browser authorization (item 4).
+   On SonarQube Server, a single project at the root of the repository also gets a CI pipeline: show the `Would create ...` or `Would add a SonarQube analysis job to ...` line, and say that applying writes that file into the working tree, uncommitted. Only GitHub Actions and GitLab CI pipelines are generated. A `No CI pipeline was generated: <reason>` line means none will be written (for example, the repository already analyzes the project); relay it as printed.
 2. Ask for confirmation with a selector: **Apply** / **Change the plan** / **Cancel**. On a change, go back to Step 4; on cancel, say nothing was created and go to Step 7.
 3. Run the same command without `--dry-run` yourself.
 4. If it stops because the organization is not linked to its DevOps platform (SonarQube Cloud, single project or `--monorepo --bind`), or because the DevOps platform personal access token is not connected, was rejected or timed out (SonarQube Server), give the user the link it printed, wait until they confirm they authorized it, then rerun the same command. If they decline the authorization, do not rerun it: offer a selector of **Link an existing project** (`--link <key>`, or `--root <path>=<key>` for a monorepo; back to Step 4, then Step 5 again) / **Cancel** (go to Step 7).
@@ -134,6 +136,8 @@ Print a summary:
   Analysis:      <completed | started, results not known yet | pending on the server | not run | last server analysis, not your local changes>
   Quality gate:  <passed | passed with warnings | failed | not available>
 ```
+
+On SonarQube Server, add a `CI pipeline:` line: the file `sonar init` created or added a job to, or `not generated` with its reason. After a pipeline was written, relay its `Next:` line as the user's next step: add a SonarQube analysis token as `SONAR_TOKEN`, review the file, then commit and push it. The project gets no analysis until that pipeline runs.
 
 Omit the quality gate line when no analysis completed. For a monorepo, list one line per root from the `sonar init` summary instead of the project lines; for a root created and bound to the repository, onboarding does not start an analysis, so never call it pending or started: say there are no results yet and that this does not mean the project is clean.
 
