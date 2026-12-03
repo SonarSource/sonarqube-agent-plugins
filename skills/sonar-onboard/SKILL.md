@@ -28,7 +28,7 @@ sonar-onboard --monorepo             # onboard several project roots of a monore
 
 ## Guardrails
 
-- Always pass `--non-interactive`: a prompt would wait for input you cannot type. When `sonar init` needs an answer, it stops and names the flags that would answer it.
+- Always pass `--non-interactive`: a prompt would wait for input you cannot type. When `sonar init` needs an answer, it stops and names the flags that would answer it. Without `--link` or `--bind`, a non-interactive run does not stop: it links the project it finds for the repository, or else binds a new one. So every run that applies changes carries the flag the user confirmed.
 - Only two ways to onboard exist: **link** an existing project (`--link`) or **bind**, creating a project imported from the repository's DevOps platform (`--bind`), on SonarQube Cloud or SonarQube Server. Never pass or suggest any other way.
 - Never create or link a project without the user confirming a `--dry-run` preview of that exact command.
 - Never run `sonar auth login`, organization creation or a browser authorization yourself, and never ask the user to paste a token into the chat.
@@ -60,7 +60,9 @@ Validate every value before interpolating it into a command. If a value fails, s
 2. Run `sonar auth status` yourself. Note the connected server and organization. If not authenticated, go to Step 2.
 3. Run `sonar init --non-interactive --dry-run` yourself, adding `--path <directory>` when the user named another directory, and `--monorepo` (with any `--root` already agreed in Step 4) for a monorepo. A dry run writes nothing. Act on what it reports:
    - **Nothing left to set up:** Step 6, using the mapped project.
-   - **A decision is needed** (it names the flags that would answer it): Step 4.
+   - **A plan** (`Would link this directory to the existing project '<key>' ...` or `Would create a project bound to the repository '<slug>' ...`): Step 4, offering that plan.
+   - **A decision is needed** (it names the flags that would answer it, such as `--link <key>` when no project exists and none can be bound): Step 4.
+   - **A browser authorization is needed first** (SonarQube Cloud: `Organization '<org>' is not linked to your DevOps platform, which binding the repository needs.`; SonarQube Server: a DevOps platform personal access token that is not connected): a non-interactive dry run stops here instead of previewing the bind. Step 4, offering `--bind`; Step 5.4 then handles the authorization.
    - **Not signed in:** Step 2.
    - **The account has no organization:** Step 3.
    - **Anything else:** relay the message and its hint as printed. When the hint names `sonar auth org`, offer the organization it names, or the result of `sonar list orgs`, as a selector; on confirmation run `sonar auth org <key>` yourself, then repeat this step. Leave any other fix, such as relinking `.sonar-config.json`, to the user.
@@ -75,7 +77,7 @@ Only an interactive `sonar init` can create a first organization. Ask the user t
 
 ### Step 4 — Agree on the project
 
-Present only the options `sonar init` named, as a single-choice selector, in the user's terms. Whenever `--bind` is among them, list it first and label it **(Recommended)**; never mark `--link <key>` as recommended over it.
+Present only the options the Step 1.3 dry run leaves open, as a single-choice selector, in the user's terms: **`--link`** alone when it would link the project found for the repository; **`--bind`** and **`--link <key>`** when it would bind a new project or needs a browser authorization to; otherwise the options `sonar init` named. Whenever `--bind` is among them, list it first and label it **(Recommended)**; never mark `--link <key>` as recommended over it.
 
 - **`--bind`** — create a new project imported from the repository's DevOps platform. On SonarQube Cloud, it is analyzed automatically. On SonarQube Server, it is analyzed by the CI pipeline (Step 5.1).
 - **`--link`** — reuse the existing project found for this repository. **`--link <key>`** reuses a project the user names. If the user does not know the key, suggest `sonar.projectKey` from `sonar-project.properties` when that file exists, or invoke the sonar-list-projects skill.
@@ -106,7 +108,7 @@ Only for a monorepo the user asked for or chose in Step 1.1 (see Guardrails). A 
 
 ### Step 5 — Preview, confirm, then apply
 
-1. Run the chosen command with `--non-interactive --dry-run` yourself and show the user its `Would ...` lines: the project key and name, the organization, and any browser authorization it needs. For a monorepo, show each root under its section (`Would be created and bound to the repository`, `Would be mapped to the existing project`). If the preview says the organization is not linked to your DevOps platform yet (SonarQube Cloud), or that a DevOps platform personal access token would first be connected in the browser (SonarQube Server), tell the user that applying will first need a browser authorization (item 4).
+1. Run the chosen command, with its `--bind`, `--link` or `--link <key>` flag, plus `--non-interactive --dry-run` yourself, and show the user its `Would ...` lines: the project key and name, the organization, and any browser authorization it needs. For a monorepo, show each root under its section (`Would be created and bound to the repository`, `Would be mapped to the existing project`). If the preview says the organization is not linked to your DevOps platform yet (SonarQube Cloud), or that a DevOps platform personal access token would first be connected in the browser (SonarQube Server), tell the user that applying will first need a browser authorization (item 4).
    On SonarQube Server, a single project at the root of the repository also gets a CI pipeline: show the `Would create ...` or `Would add a SonarQube analysis job to ...` line, and say that applying writes that file into the working tree, uncommitted. Only GitHub Actions and GitLab CI pipelines are generated. A `No CI pipeline was generated: <reason>` line means none will be written (for example, the repository already analyzes the project); relay it as printed.
 2. Ask for confirmation with a selector: **Apply** / **Change the plan** / **Cancel**. On a change, go back to Step 4; on cancel, say nothing was created and go to Step 7.
 3. Run the same command without `--dry-run` yourself.
