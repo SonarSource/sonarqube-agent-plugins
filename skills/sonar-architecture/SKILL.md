@@ -1,7 +1,7 @@
 ---
 name: sonar-architecture
 description: "Read SonarQube architecture, directives and findings, or apply explicit intended-model and directive edits. Uses SonarQube MCP or the CLI on supported SonarQube Cloud and Server deployments."
-allowed-tools: Bash(sonar:*)
+allowed-tools: Read, Write, Edit, Bash(sonar:*), mcp__sonarqube__architecture_get
 ---
 
 # SonarQube architecture

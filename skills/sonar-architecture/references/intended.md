@@ -8,15 +8,19 @@ using the options advertised by the selected interface.
 
 An intended write replaces the complete model and removes omitted content.
 
-Keep large exports in local files when the session supports them. With MCP, pass the complete
-export directly to preview and apply.
+Keep large exports in local files when the session supports them. Before an MCP apply or clear,
+save the unmodified complete base export, including its revision, to a local backup file and tell
+the user its path. Keep the backup separate from the edited model. If the session cannot save
+files, retain the original export in the conversation and explain that no local backup is available
+before asking for confirmation. With MCP, pass the complete edited export directly to preview
+and apply.
 
 1. Obtain the complete intended export without component, depth or language filters. Use the
    MCP `intended` target or the JSON format advertised by `sonar architecture intended get --help`.
    Keep the export and its revision as the base for the edit. If the read warns about an invalid
-   stored model, show the warning. The API accepts one perspective per language. If a legacy
-   export contains several for one language, ask the user which to keep or how to combine them
-   before previewing, unless the requested edit already specifies the correction.
+   stored model, show the warning. The API accepts one perspective per (language, qualifiers) pair.
+   If a legacy export contains several for the same pair, ask the user which to keep or how to
+   combine them before previewing, unless the requested edit already specifies the correction.
 2. Edit a copy of the complete export. Include only the requested edits and any legacy
    perspective correction the user approved. Ask the user to specify any missing groups, patterns
    or constraints needed for the edit.
@@ -24,7 +28,10 @@ export directly to preview and apply.
    as the `model` JSON string, and `dryRun: true`. On CLI, check
    `sonar architecture intended set --help` for the file and preview options. Keep the revision from
    the export. A separately supplied revision must match it. MCP preview checks that the models
-   can be read and compared. The public API validates model rules on apply.
+   can be read and compared. The public API validates model rules on apply. In particular,
+   declaring both `A -> B` and `B -> A` is rejected as a two-element cycle even if preview succeeds.
+   If the requested edits introduce this conflict, explain it and ask which direction to keep
+   before proceeding.
 4. Show the returned diff and warnings. Apply only after the user confirms that preview, using
    exactly the approved model and revision. For MCP, set `dryRun: false` on the confirmed request.
 5. Read the saved intended architecture to verify the result. It takes effect from the project's

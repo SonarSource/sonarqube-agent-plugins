@@ -79,7 +79,7 @@ Use the `vortex` toolset for advanced analysis. The `analysis` toolset is requir
 **Example user requests:**
 - "Show the current architecture of this project"
 - "List architecture deviations and smells"
-- "Add a constraint so `ui` cannot depend on `persistence`"
+- "Allow `ui` to depend on `domain`"
 
 **What to do:** Invoke the `sonar-architecture` skill. Use the advertised SonarQube MCP tools or a
 compatible CLI. Preview every write and apply only after confirmation. Writes require
