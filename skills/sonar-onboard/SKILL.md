@@ -63,7 +63,7 @@ Validate every value before interpolating it into a command. If a value fails, s
    - **A plan** (`Would link this directory to the existing project '<key>' ...` or `Would create a project bound to the repository '<slug>' ...`): Step 4, offering that plan.
    - **A decision is needed** (it names the flags that would answer it, such as `--link <key>` when no project exists and none can be bound): Step 4.
    - **A browser authorization is needed first** (SonarQube Cloud: `Organization '<org>' is not linked to your DevOps platform, which binding the repository needs.`; SonarQube Server: a DevOps platform personal access token that is not connected): a non-interactive dry run stops here instead of previewing the bind. Step 4, offering `--bind`; Step 5.4 then handles the authorization.
-   - **Not signed in:** Step 2.
+   - **Not signed in**, or `The active SonarQube token is invalid or expired.`: Step 2.
    - **The account has no organization:** Step 3.
    - **Anything else:** relay the message and its hint as printed. When the hint names `sonar auth org`, offer the organization it names, or the result of `sonar list orgs`, as a selector; on confirmation run `sonar auth org <key>` yourself, then repeat this step. Leave any other fix, such as relinking `.sonar-config.json`, to the user.
 
@@ -82,7 +82,7 @@ Present only the options the Step 1.3 dry run leaves open, as a single-choice se
 - **`--bind`** — create a new project imported from the repository's DevOps platform. On SonarQube Cloud, it is analyzed automatically. On SonarQube Server, it is analyzed by the CI pipeline (Step 5.1).
 - **`--link`** — reuse the existing project found for this repository. **`--link <key>`** reuses a project the user names. If the user does not know the key, suggest `sonar.projectKey` from `sonar-project.properties` when that file exists, or invoke the sonar-list-projects skill.
 
-When `sonar init` names only `--link <key>` (no git remote, no DevOps platform integration on SonarQube Server, or a remote that is not on GitHub, Azure DevOps, GitLab.com or Bitbucket Cloud; self-hosted GitLab, Bitbucket Server and Azure DevOps Server remotes are not bound), the only way forward is to link a project that already exists. If the user has none, tell them `sonar init` cannot create a project for this directory, then go to Step 7.
+When `sonar init` names only `--link <key>` (no git remote, a SonarQube Cloud user who is not an administrator of the organization, which `sonar init` reports with `Continuing with existing projects only.`, no DevOps platform integration on SonarQube Server, or a remote that is not on GitHub, Azure DevOps, GitLab.com or Bitbucket Cloud; self-hosted GitLab, Bitbucket Server and Azure DevOps Server remotes are not bound), the only way forward is to link a project that already exists. If the user has none, tell them `sonar init` cannot create a project for this directory, then go to Step 7.
 
 #### SonarQube Server
 
