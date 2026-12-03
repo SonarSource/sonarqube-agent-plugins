@@ -120,13 +120,14 @@ Only for a monorepo the user asked for or chose in Step 1.1 (see Guardrails). A 
 
 ### Step 6 — Report the result
 
-Keep three states apart and say which one applies:
+`sonar init` reports no issue counts, only the project's quality gate. Keep these states apart and say which one applies:
 
 - **Setup complete** — `.sonar-config.json` maps the directory to a project. This is what a successful onboarding produces, with or without analysis results.
-- **Analysis started** — the server-side analysis of a newly imported project is still running. Its results are not known yet: report no numbers.
-- **Analysis completed** — `sonar init` printed `Analysis completed.` with a quality gate status and issue counts.
+- **Analysis pending** — `No analysis results yet: the first analysis of the new project is pending.` for a newly created project. Its results are not known yet: report no numbers.
+- **Quality gate known** — `Quality gate: passed.` or `Quality gate: failed.`, followed by the `sonar quality-gate status` command to inspect it.
+- **Results unknown** — `Could not fetch the analysis results.`, or no quality gate line for a linked project, which has never been analyzed then.
 
-Missing results are not zero findings: `not available`, `No analysis results` or a pending analysis means unknown, never clean. A failed quality gate judges the code, not the setup: onboarding still succeeded, and the gate's failures are findings to work on. For a project that already existed (linked or already onboarded), the results are the last analysis on the server: say that they do not cover the user's uncommitted local changes.
+Missing results are not zero findings: a pending, missing or unfetched analysis means unknown, never clean. A failed quality gate judges the code, not the setup: onboarding still succeeded, and the gate's failures are findings to work on. For a project that already existed (linked or already onboarded), the results are the last analysis on the server: say that they do not cover the user's uncommitted local changes.
 
 Print a summary:
 
@@ -135,13 +136,13 @@ Print a summary:
 
   Project:       <project-key> — <dashboard link printed by sonar init>
   Setup:         <linked to an existing project | created and bound to <repository>>
-  Analysis:      <completed | started, results not known yet | pending on the server | not run | last server analysis, not your local changes>
-  Quality gate:  <passed | passed with warnings | failed | not available>
+  Analysis:      <pending, results not known yet | not analyzed yet | results could not be fetched | last server analysis, not your local changes>
+  Quality gate:  <passed | failed>
 ```
 
 On SonarQube Server, add a `CI pipeline:` line: the file `sonar init` created or added a job to, or `not generated` with its reason. After a pipeline was written, relay its `Next:` line as the user's next step: add a SonarQube analysis token as `SONAR_TOKEN`, review the file, then commit and push it. The project gets no analysis until that pipeline runs.
 
-Omit the quality gate line when no analysis completed. For a monorepo, list one line per root from the `sonar init` summary instead of the project lines; for a root created and bound to the repository, onboarding does not start an analysis, so never call it pending or started: say there are no results yet and that this does not mean the project is clean.
+Omit the quality gate line when `sonar init` printed no `Quality gate:` line. For a monorepo, list one line per root from the `sonar init` summary instead of the project lines; for a root created and bound to the repository, onboarding does not start an analysis, so never call it pending or started: say there are no results yet and that this does not mean the project is clean.
 
 For the gate's conditions or the issue list, invoke the sonar-quality-gate or sonar-list-issues skill with the project key.
 
