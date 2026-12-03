@@ -1,6 +1,6 @@
 ---
 name: sonar-architecture
-description: "Read SonarQube architecture, directives and findings, or apply explicit intended-model and directive edits. Uses SonarQube MCP when the operation is exposed, or sonarqube-cli with SonarQube Cloud. The Cloud architecture toolset requires a Team or Enterprise plan."
+description: "Read SonarQube architecture, directives and findings, or apply explicit intended-model and directive edits. Uses SonarQube MCP or the CLI on supported SonarQube Cloud and Server deployments."
 allowed-tools: Bash(sonar:*)
 ---
 
@@ -16,33 +16,38 @@ outside this workflow.
 
 Use the project named by the user or let the selected interface use its configured default. Ask
 for the project key if neither identifies a project. Use the connected organization for SonarQube
-Cloud. Reads require Browse permission, and writes require Administer Architecture permission.
+Cloud. Architecture requires a SonarQube Cloud Team or Enterprise plan. On private projects, intended and
+directive reads need Browse and See Source Code permissions. Missing permissions can yield empty
+lists. Confirm access before interpreting an empty result. Writes require the Administer Architecture permission.
 
 1. **MCP available:** Inspect the SonarQube tool definitions in this session. Use `architecture_get`
    for reads and `architecture_set` for previews and writes when the requested target and parameters
    are advertised. SonarQube Server needs a compatible MCP build and SonarQube Server 2026.6 or
    later, Developer edition or higher. Individual operations depend on the connected build and
-   whether writes are enabled. On a self-managed MCP server, enable the toolset with
+   whether writes are enabled. In read-only mode the write tool is hidden. OAuth connections need
+   both read and write scopes for previews and writes. On a self-managed MCP server, set
    `SONARQUBE_TOOLSETS=architecture` or add `architecture` to the existing list. See the
    [MCP architecture prerequisites](https://github.com/SonarSource/sonarqube-mcp-server/blob/master/docs/architecture.md).
-2. **Local agent with a shell, CLI needed:** The architecture CLI commands require SonarQube Cloud. Run
+2. **Local agent with a shell, CLI needed:** Architecture CLI commands work on SonarQube Cloud and,
+   with a compatible CLI build, SonarQube Server 2026.6 or later. On Server, intended and directive
+   operations also need the public project lookup API (`/api/v2/components/projects`). Run
    `sonar --version` to check availability. If missing, offer to run the plugin's `sonar-integrate`
    skill. Its local flow installs the CLI with the user's confirmation and sets up authentication.
    If the CLI is installed but signed out, use `sonar-login`. Resume after verifying the CLI is
-   available and connected to the expected organization.
+   available and connected to the expected deployment and, for Cloud, the expected organization.
 3. **Cloud agent or no local shell:** Use hosted MCP if it exposes the requested operation.
    If the SonarQube connection is missing, offer the [hosted setup](../sonar-integrate/references/cloud.md)
    from `sonar-integrate` and check the tools again after sign-in. If the connection already exists,
    check whether the agent can enable an exposed tool. The hosted connection may expose only some
-   architecture operations. If the requested operation is unavailable, explain what is missing. For a
-   Cloud project, offer to continue in a local agent with the CLI. For a Server project, direct
-   the user to a supported MCP connection that exposes the operation.
+   architecture operations. If the requested operation is unavailable, explain what is missing. Offer a
+   compatible local CLI or MCP connection for the same project.
 
 For CLI work, start with `sonar architecture --help`, then read `--help` for the exact subcommand.
 The installed help and MCP schemas define the valid flags and parameters. If a CLI subcommand is
 unknown, suggest `sonar update` for script installs or the appropriate package-manager upgrade
 through `sonar-install-cli`, then check help again. If neither interface supports the operation,
-report the limitation. Use the supported public interface for every request.
+report the limitation. Use the supported public interface. Surface authentication, permission,
+version-gate and API validation errors from the selected interface.
 
 ## Read within context limits
 
@@ -53,17 +58,19 @@ truncation and partial-view warnings.
 
 Do not bypass those limits by fetching raw current-graph endpoints, requesting an unbounded
 graph, or assembling all slices into the agent context. Use a specific bounded slice when more
-detail is needed. Reported dependencies are static references, not runtime calls.
+detail is needed. MCP `architecture_get` with `target: current` caps the overview at 150 nodes.
+Narrow by exact returned `component` or by `language` and follow any drill-down and truncation
+metadata. Report the results as static dependencies.
 
-To inspect a dependency between two known components, check whether the installed current-read
-operation exposes source and destination keys and pagination. If MCP lacks these parameters, use
-the CLI path if available and check `sonar architecture current get --help` for the supported flags.
-Use exact source and destination keys, which include descendants. Leave the component filter unset. Depth 1 groups by the endpoints' direct children and preserves leaf endpoints;
-increase depth or select a returned pair for detail. Ancestor/descendant aggregate rows are omitted;
-increase depth to inspect their internal dependencies. Continue the same query with the installed
-pagination parameters, using at most 20 rows per page. Compare revision across pages and restart if it changes. Specify
-language if the pair is ambiguous. Only retrieve pages relevant to the user's question, not the
-whole project graph. Container-level relationship graphs are explicitly unsupported by this mode.
+To inspect a dependency between two known components, use MCP `target: current` with `from`,
+`to`, `pageIndex` and `pageSize` when advertised. The CLI equivalent is
+`sonar architecture current get` with `--from`, `--to`, `--page` and `--page-size`.
+Use exact source and destination keys, which include descendants. Leave the component filter unset.
+Depth 1 groups by the endpoints' direct children and preserves leaf endpoints. Increase depth
+or select a returned pair for detail. Ancestor/descendant aggregate rows are omitted. Increase depth
+to inspect their internal dependencies. Retrieve the relevant pages using at most 20 rows per
+page. Compare revisions across pages and restart if they change. Specify the language if the
+pair is ambiguous. Choose a bounded overview slice for container-level relationships.
 
 For an intended-model write, use a complete intended export. Keep large exports in local files
 when the session supports them. With MCP, pass the complete export directly to the preview and
@@ -82,11 +89,13 @@ The write replaces the complete intended model; omitted content is removed.
 2. Edit a copy of the complete export. Include only the requested edits and any legacy
    perspective correction the user approved. Ask the user to specify any missing groups, patterns
    or constraints needed for the edit.
-3. Use the preview option advertised by `architecture_set` or `sonar architecture intended set --help`.
-   Submit the complete edited model with the revision from the export. A separately supplied
-   revision must match the exported one.
+3. On MCP, call `architecture_set` with `target: intended`, the complete edited export serialized
+   as the `model` JSON string, and `dryRun: true`. On CLI, check
+   `sonar architecture intended set --help` for the file and preview options. Keep the revision from
+   the export. A separately supplied revision must match it. MCP preview checks that the models
+   can be read and compared. The public API validates model rules on apply.
 4. Show the returned diff and warnings. Apply only after the user confirms that preview, using
-   exactly the approved model and revision.
+   exactly the approved model and revision. For MCP, set `dryRun: false` on the confirmed request.
 5. Read the saved intended architecture to verify the result. It takes effect from the project's
    next analysis.
 
@@ -116,7 +125,8 @@ The clients check failed writes with a read and never automatically roll them ba
 change after preflight can still race the write. Preserve public labels, descriptions and patternId import links. The server resolves linked
 groups; submitted expanded children do not replace the referenced pattern. Unknown fields omitted
 by the public export cannot be preserved. Include these
-returned warnings when presenting the preview.
+returned warnings when presenting the preview. If a failed MCP clear leaves no model visible,
+report the write as unconfirmed unless the tool verified it.
 
 If an operation fails, report the error and inspect the saved state before retrying. CLI writes
 save a local backup; MCP errors can include the previous export. Recovery exports keep patternId
@@ -125,14 +135,16 @@ recovery instructions, inspect the current state, and obtain approval before res
 
 ## Project directives
 
-Read directives a page at a time and retain the pagination metadata. Use exact keys for existing
-nodes from current reads; take the proposed destination or new name from the user. Do not infer
-a move, rename or dependency removal.
+Read directives a page at a time and retain the pagination metadata. MCP `architecture_get` with
+`target: directives` returns summaries in pages of up to 50. Use `directiveId` without paging for a
+complete record, including its description. Restart at page 1 if you reduce the page size.
+Use exact keys for existing nodes from current reads. Take the proposed destination or new name
+from the user.
 
 Each directive requires type (REMOVE_EDGE, RENAME_NODE or MOVE_NODE), ecosystem, graphType
 (file_graph or namespace_graph), fromNodeKey and toNodeKey. Optional: graphPerspective and
-description. Returned IDs are not sent in create requests. The CLI records sonarqube-cli as the
-origin of new directives instead of copying an exported origin.
+description. Omit IDs and origin from create requests. The client sets the origin of new directives
+(`sonarqube-cli` or `sonarqube-mcp-server`). Updates preserve the stored origin.
 
 For MOVE_NODE, toNodeKey is the exact key of an existing destination container, not the moved
 node's future key. The backend appends the source node's name. For RENAME_NODE, toNodeKey is
@@ -140,22 +152,24 @@ the full new key, not only the new label. REMOVE_EDGE uses two existing endpoint
 If a MOVE_NODE destination is reported missing, re-read the current architecture and ask the
 user to choose an existing destination; do not treat it as a new location to create.
 
-Preview first, show what would be created and skipped, and apply only after the user confirms.
-When graphPerspective is omitted, creation uses default_perspective. Preview warns about keys missing
-from the current graph; review these warnings before confirming the write.
+Preview first, show proposed changes, skips and returned warnings, and wait for confirmation.
+When `graphPerspective` is omitted, creation uses `default_perspective`. Review any CLI warnings
+about keys missing from the current graph before confirming the write.
 
 Creation is additive: existing directives remain unchanged, and existing or repeated directives
 are skipped. Duplicate checks can race concurrent creates.
 
-For a single directive, use the installed read operation with its directive ID parameter. For
-changes, inspect the installed options for the directives write and preview operations. The JSON
-object contains optional `create`, `update` and `delete` arrays. Create records contain directive fields; update records
-contain `id` and changed fields; delete records contain only `id`. Omitted fields on updates and
-unmentioned directives are retained. Do not turn a paginated read into an implicit replacement.
-Use MCP if the installed `architecture_set` definition documents the `directives` target and
-every requested operation (`create`, `update`, `delete`). Pass the JSON through `model` if documented.
-Preview every batch and obtain user confirmation before applying it. Conflicting IDs are rejected
-and the whole batch is validated before the first write. Writes are individual, not atomic.
+On CLI, read a single directive with `sonar architecture directives get --id <id>`. Preview with
+`sonar architecture directives set --file <file> --dry-run` and apply the same file after
+confirmation. On MCP, use `architecture_set` when it advertises `target: directives` and every
+requested operation. Pass the JSON string as `model` with `dryRun: true` for preview. Apply the same
+`model` with `dryRun: false` after confirmation.
+
+The JSON object contains optional `create`, `update` and `delete` arrays. Create records contain
+directive fields. Update records are flat objects with `id` and changed fields. Delete records
+contain only `id`. Omitted update fields and unmentioned directives are retained. Conflicting IDs
+are rejected. The whole batch is validated before the first write, and each write is applied
+individually.
 The public API cannot clear optional fields with null and has no conditional writes. On a partial
 or uncertain failure, retain confirmed IDs and inspect the targeted directives before retrying;
 never repeat a write or roll back automatically.
@@ -163,21 +177,36 @@ never repeat a write or roll back automatically.
 ## Findings summary
 
 Read per-language counts of deviations, flaws and smells from the analyzed main branch. Use
-`architecture_get` if it advertises the `summary` target, or check `sonar architecture current get --help`
-for the installed CLI summary option. Zero counts are measured; an
-empty summary means no visible summary, not a clean architecture. Unsupported languages are skipped
-and counted in the response. Numeric coverage and artifact counts are included when the public API provides them.
+`architecture_get` with `target: summary` and an optional `language` when advertised, or
+`sonar architecture current get --summary` on compatible CLI builds. An empty summary means no
+summary is visible. Report skipped languages and any available coverage and artifact counts. Treat
+missing values as unknown. MCP combines artifact counts only when complete and omits the combined
+percentage for multiple non-empty languages.
+
+Deviations break down into `structuralDeviation`, `relationshipDeviation` and `assertionDeviation`.
+A dependency flagged by both an assertion and the intended model counts in both categories and
+twice in the total. An omitted `assertionDeviation` field means the value is unknown.
 
 ## Findings
 
-Read deviations, flaws and smells with the MCP `findings` target if advertised, or with
-`sonar architecture findings get` after checking command help. Filter by category, type or
-language when the interface supports it.
-Every row includes its category, type, language, details and files; findings have no IDs or separate detail lookup.
-Findings use the analyzed main branch and are read-only. Use a page size of 0 only for a count
-when the interface supports it. A count-only request needs one page.
-To read findings, use a positive page size. Retain `pageIndex`, `pageSize` and `total` from each response.
-Keep the same filters and page size, and increment the page while `pageIndex * pageSize < total`.
-A zero total means no findings match the active filters or are visible; it does not establish project access or a clean architecture.
-Unsupported future types, languages and deviation reasons are omitted with an explicit skipped count; backend totals and pagination stay unchanged.
-Malformed known findings remain errors. Use the last-page hint when the requested page is beyond the end.
+Read deviations, flaws and smells from the analyzed main branch with MCP `architecture_get`
+and `target: findings` when advertised. The CLI equivalent is `sonar architecture findings get`.
+Filter by `category`, `type` or `language` (CLI flags `--category`, `--type`, `--language`).
+Report category, type, language, details and relevant files. An `assertionDeviation` identifies
+the assertion by `assertionName`, with `fromNodeKey`, `toNodeKey` and the dependency count when
+returned.
+
+A count-only request uses a page size of 0 and needs one page. For detail use a positive page size
+(MCP caps it at 50). Retain `pageIndex`, `pageSize` and `total` from each response. Keep the same
+filters and page size, and increment the page while `pageIndex * pageSize < total`. Use the
+last-page hint if the requested page is beyond the end. Interpret a zero total as no visible
+matches under the active filters. Report skipped rows and errors for malformed known findings.
+
+MCP listings preview up to 10 file entries and 10 tangle node keys per finding. The `component`
+or paired `from`/`to` selectors filter only the requested page. The backend total reflects the
+backend category, type and language filters. For a finding's remaining details, call
+`architecture_get` with `target: findings` and `cursor` set to its `nextCursor`. Reuse the listing's
+project and organization arguments and omit filters, selectors and pagination. Append chunks at
+their returned offsets in order, preserving duplicates, until `nextCursor` is absent. If the
+finding changes, refresh the listing before continuing. MCP findings results are capped at 64 KiB.
+Preserve any reported omissions or size errors.

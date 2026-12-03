@@ -287,7 +287,8 @@ MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqub
 ```
 
 Read analyzed architecture and findings, or apply explicit model and directive edits. The skill uses
-SonarQube MCP when the required architecture operation is exposed, or the CLI for SonarQube Cloud.
+SonarQube MCP when it exposes the required operation. The CLI path works with SonarQube Cloud and,
+with a compatible CLI build, SonarQube Server 2026.6 or later.
 
 #### Quality gate / analyze / coverage / duplication / dependency risks
 

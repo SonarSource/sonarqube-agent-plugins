@@ -48,7 +48,7 @@ MCP tools sometimes **do not require** `projectKey` after the sonar-integrate sk
 
 `--branch` and `--pr` are mutually exclusive — if the user passes both, stop and ask which one they mean. Omit both to use the default branch.
 
-### Step 3: Call `mcp__sonarqube__search_dependency_risks`
+### Step 3: Call the SonarQube MCP tool `search_dependency_risks`
 
 Pass the resolved `projectKey` if the tool accepts it. Omit it when the tool applies a configured default for the requested project. If the tool requires a key and Step 1 could not resolve one, ask for it.
 
