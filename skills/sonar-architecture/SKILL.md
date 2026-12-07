@@ -29,12 +29,12 @@ Enterprise, or SonarQube Server 2026.6+ with a compatible client. MCP on Server 
 Developer edition or higher.
 
 - **MCP first.** Use `architecture_get` or `architecture_set` if the tool advertises the requested
-  operation and parameters. If a hosted connection is missing, offer the
-  [hosted setup](../sonar-integrate/references/cloud.md) and recheck the tools after setup. See the
+  operation and parameters. If a hosted connection is missing, offer the hosted MCP setup from the
+  plugin's `sonar-integrate` skill and recheck the tools after setup. See the
   [MCP architecture prerequisites](https://github.com/SonarSource/sonarqube-mcp-server/blob/master/docs/architecture.md) for self-managed connections.
 - **CLI fallback.** With a local shell, check `sonar architecture --help` and the relevant
-  subcommand help. Use [sonar-install-cli](../sonar-install-cli/SKILL.md) for a missing or outdated
-  CLI and [sonar-login](../sonar-login/SKILL.md) if signed out. Verify the connection before resuming.
+  subcommand help. Use the plugin's `sonar-install-cli` skill for a missing or outdated CLI and
+  its `sonar-login` skill if signed out. Verify the connection before resuming.
 
 Writes require Administer Architecture. Private-project intended and directive reads require Browse
 and See Source Code. Missing access can yield empty results. Report errors from the selected

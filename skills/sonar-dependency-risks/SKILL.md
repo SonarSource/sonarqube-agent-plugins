@@ -25,7 +25,7 @@ sonar-dependency-risks my-project --pr 42
 
 Reading stored risks requires SonarQube Advanced Security and a connection to the project. Prefer the connected SonarQube MCP tool `search_dependency_risks` when the session exposes it.
 
-If the MCP tool is unavailable, use the stored-results CLI fallback in Step 3 when a local shell and an authenticated CLI are available. Otherwise, offer setup through the plugin's `sonar-integrate` skill. In a cloud agent or a session without a local shell, use its [hosted MCP setup](../sonar-integrate/references/cloud.md) for SonarQube Cloud. With a local shell, use its local setup. After setup, confirm the applicable tool is available before resuming.
+If the MCP tool is unavailable, use the stored-results CLI fallback in Step 3 when a local shell and an authenticated CLI are available. Otherwise, offer setup through the plugin's `sonar-integrate` skill. In a cloud agent or a session without a local shell, use its hosted MCP setup for SonarQube Cloud. With a local shell, use its local setup. After setup, confirm the applicable tool is available before resuming.
 
 If the connection is already configured but the tool is missing, check the tool permissions and connection status. For a local MCP configuration that runs in a container, check the configured container runtime. If a call fails, report the specific error, such as missing Advanced Security, project access or an unknown project key.
 
