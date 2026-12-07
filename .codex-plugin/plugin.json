@@ -35,8 +35,7 @@
     "composerIcon": "./assets/logo.png",
     "composerIconDark": "./assets/logo-dark.png",
     "logo": "./assets/logo.png",
-    "logoDark": "./assets/logo-dark.png",
-    "screenshots": []
+    "logoDark": "./assets/logo-dark.png"
   },
   "skills": "./skills/"
 }
