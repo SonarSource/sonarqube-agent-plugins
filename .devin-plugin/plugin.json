@@ -1,6 +1,6 @@
 {
   "name": "sonarqube",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "displayName": "SonarQube",
   "description": "Analyze code with SonarQube, review issues and security hotspots, check quality gates, and inspect test coverage",
   "shortDescription": "Code quality and security verification",
