@@ -119,9 +119,9 @@ find . \( -name .venv -o -name venv -o -name node_modules -o -name build -o -nam
 Run after 2a–2h, with the covered set they built. Skip `.git`, `node_modules`, `vendor`, `target`, `build`, `dist`, `bin`, `obj` and `.gradle` while scanning. Each rule adds the directories its manifest declares as members to the covered set, and records every manifest directory that is not in the covered set as a build root:
 
 - **Gradle without settings**: a `build.gradle` or `build.gradle.kts` whose directory is not covered by 2a and has no `settings.gradle[.kts]`. **Name**: the directory name.
-- **Go**: a `go.work` is a build root; its `use` directories are covered. Otherwise each `go.mod` is a build root. **Name**: the last segment of the `module` path.
-- **Rust**: a `Cargo.toml` with a `[workspace]` table is a build root; its `members` globs are covered. Otherwise each `Cargo.toml` with a `[package]` table is a build root. **Name**: `[workspace.package].name` or `[package].name`, else the directory name.
-- **.NET**: a `.sln` or `.slnx` file is a build root; the directories of the projects it lists are covered. Otherwise each directory with a `*.csproj`, `*.fsproj` or `*.vbproj` is a build root. **Name**: the solution or project file name without its extension.
+- **Go**: a `go.work` is a build root; its `use` directories are covered. Any `go.mod` not in the covered set is also a build root. **Name**: the last segment of the `module` path.
+- **Rust**: a `Cargo.toml` with a `[workspace]` table is a build root; its `members` globs are covered. Any `Cargo.toml` with a `[package]` table not in the covered set is also a build root. **Name**: `[workspace.package].name` or `[package].name`, else the directory name.
+- **.NET**: a `.sln` or `.slnx` file is a build root; the directories of the projects it lists are covered. Any directory with a `*.csproj`, `*.fsproj` or `*.vbproj` not in the covered set is also a build root. **Name**: the solution or project file name without its extension.
 - **PHP**: each `composer.json`. **Name**: the part of `name` after `/`, else the directory name.
 - **Ruby**: each `Gemfile` or `*.gemspec`. **Name**: the gemspec's `name`, else the directory name.
 

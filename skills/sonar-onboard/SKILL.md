@@ -25,7 +25,7 @@ sonar-onboard services/api=my_api          # use an existing project for a folde
 ## Prerequisites
 
 1. Run `sonar --version` (macOS/Linux) or `sonar.exe --version` (Windows) yourself. If `sonar` is not found, invoke the sonar-install-cli skill, then come back here. If it reports **not installed**, stop.
-2. If `sonar init` rejects an option or a folder argument (`unknown option`, `too many arguments`), the CLI is too old for this skill; it stops before doing anything. Invoke the sonar-install-cli skill to update it, then rerun the same command.
+2. If `sonar init` rejects an option or a folder argument (`unknown option`, `too many arguments`), the CLI is too old for this skill; it stops before doing anything. Invoke the sonar-install-cli skill to update it; if it reports **not updated** or **not installed**, stop and show the manual upgrade command instead of rerunning. Otherwise rerun the same command.
 
 ## Guardrails
 
@@ -38,7 +38,7 @@ sonar-onboard services/api=my_api          # use an existing project for a folde
 - Never pass `--bind` for a repository that is bound to several SonarQube projects (`This repo has <n> SonarQube projects`) unless the user wants one more project: `--bind` then creates another one.
 - Never delete or rewrite `.sonar-config.json`, projects or credentials to start over.
 - Do not commit or push `.sonar-config.json`, commit, push or edit the CI pipeline file `sonar init` writes, or create the `SONAR_TOKEN` token, secret or variable it asks for, unless the user asks you to: they are the user's to review and add.
-- Never run `sonar integrate` or the sonar-integrate skill unless the user accepts it in Step 7. Every exit of this skill ends in Step 7, whether onboarding completed, was cancelled or failed, except when the user is not logged in.
+- Never run `sonar integrate` or the sonar-integrate skill unless the user accepts it in Step 7. Every exit of this skill ends in Step 7, whether onboarding completed, was cancelled or failed, except when the `sonar` CLI is not installed or the user is not logged in.
 - Never treat the repository as a monorepo on your own: only when the user named several folders, said it holds several projects, or chose it when this skill offered it (Step 1).
 
 Validate every value before interpolating it into a command. If a value fails, stop and tell the user what was rejected instead of running the command.
@@ -58,22 +58,22 @@ Read every `sonar init` run by its exit code and its last line, which states the
 
 1. Detect the build roots: follow [references/detect-monorepo-projects.md](references/detect-monorepo-projects.md) on the repository root. It only reads files. Skip it only when the user named exactly one folder. A folder counts as mapped when `.sonar-config.json` at the repository root maps it; without that file, nothing is mapped.
 
-   The **monorepo candidates** are the detected build roots other than the repository root itself. When there are fewer than two, they are the members detection returned for the workspace roots instead. The repository root is never a candidate: its project would contain the projects of the other folders, and a monorepo must not have nested projects. Onboarding the root is the single-project path. Then:
-   - **`.sonar-config.json` already maps one or more folders, and some candidates are not mapped:** list the mapped folders and the unmapped candidates (path, build system, name), and ask with a selector: **Onboard the remaining folders** (Recommended) / **Leave the setup as it is**. Onboarding them takes Step 4 → Monorepo, with only the unmapped candidates. The mapped folders are left as they are. If the repository root itself is mapped, say that its project may already analyze the files of the other folders. Leaving the setup as it is continues with Step 1.2.
-   - **`.sonar-config.json` already maps every candidate:** continue with Step 1.2, without mentioning the detection.
+   The **monorepo candidates** are the detected build roots other than the repository root itself. When there are fewer than two, expand each workspace root into the members detection returned for it, keeping any standalone non-root build roots. The repository root is never a candidate: its project would contain the projects of the other folders, and a monorepo must not have nested projects. Onboarding the root is the single-project path. Then:
    - **The user named several folders:** keep them for Step 4 → Monorepo.
+   - **`.sonar-config.json` already maps one or more folders, and some candidates are not mapped:** list the mapped folders and the unmapped candidates (path, build system, name), and ask with a selector: **Onboard the remaining folders** (Recommended) / **Leave the setup as it is**. Onboarding them takes Step 4 → Monorepo, with only the unmapped candidates. The mapped folders are left as they are. If the repository root itself is mapped, say that its project may already analyze the files of the other folders. Leaving the setup as it is changes nothing and goes to Step 7.
+   - **`.sonar-config.json` already maps every candidate:** if the repository root is not mapped and `.sonar-config.json` already maps subfolder(s), report those mapped folders as already set up and go to Step 7; otherwise continue with Step 1.2, without mentioning the detection.
    - **The user asked for a monorepo without naming folders:** keep the candidates for Step 4 → Monorepo. If there are fewer than two, say so and show what was checked for. Then offer a selector: **Onboard as a single project** / **Name the folders myself**.
-   - **The user did not ask, nothing is mapped yet, and there are two or more candidates:** list them (path, build system, name) and ask with a selector: **Onboard as a single project** / **Onboard as a monorepo, one project per folder**, in that order, without marking either as recommended. A monorepo choice keeps the candidates for Step 4 → Monorepo.
+   - **The user did not ask, nothing is mapped yet, and there are two or more candidates:** list them (path, build system, name) and ask with a selector: **Onboard as a monorepo, one project per folder** / **Onboard as a single project**, in that order, without marking either as recommended. A monorepo choice keeps the candidates for Step 4 → Monorepo.
    - **Otherwise:** continue as a single project, without mentioning the detection.
 2. Run `sonar auth status` yourself. Note the connected server and organization. If not authenticated, go to Step 2.
-3. For a monorepo, go to Step 4 → Monorepo, which previews its own command. For a single project, run `sonar init --non-interactive --dry-run` yourself, with the folder first when it is not the repository root, as `<folder>=<key>` when Step 4 finds a key for it (use `.` for the repository root). A dry run writes nothing. Act on what it reports:
-   - **Already set up** (`is already linked to the SonarQube project`, then `Already set up. Nothing changed.`): Step 6, using the mapped project. If it warns instead that `SonarQube projects of this repo have no folder here` (or `1 SonarQube project of this repo has`), the repository has projects without a folder: offer **Choose their folders** / **Leave the setup as it is**, and go to Step 4 → Monorepo for the first.
+3. For a monorepo, go to Step 4 → Monorepo, which previews its own command. For a single project, run `sonar init --non-interactive --dry-run` yourself, with the folder first when it is not the repository root, as `<folder>=<key>` when the user supplied a key or Step 4 finds one in a file (use `.` for the repository root). A dry run writes nothing. Act on what it reports:
+   - **Already set up** (`is already linked to the SonarQube project`, then `Already set up. Nothing changed.`): Step 6, using the mapped project. If it warns instead that `SonarQube projects of this repo have no folder here` (or `1 SonarQube project of this repo has`), the repository has projects without a folder: offer **Choose their folders** / **Leave the setup as it is**; the first goes to Step 4 → Monorepo, and the second continues to Step 6 using the mapped project.
    - **A plan** (`Would link this directory to the existing project '<key>' ...` or `Would create a project bound to the repository '<slug>' ...`): Step 4, offering that plan.
-   - **Several projects may fit** (`This repo may have several projects. Name the folders: ...`, printed with the plan): if the user was not asked about a monorepo in Step 1.1, ask now with a selector: **Onboard as a single project** / **Onboard several projects, one per folder**, listing the candidates (with none, the second option has the user name the folders). The second option goes to Step 4 → Monorepo; the first continues with the plan.
+   - **Several projects may fit** (`This repo may have several projects. Name the folders: ...`, printed with the plan): if the user was not asked about a monorepo in Step 1.1, ask now with a selector: **Onboard several projects, one per folder** / **Onboard as a single project**, in that order, without marking either as recommended, listing the candidates (with none, the first option has the user name the folders). The first option goes to Step 4 → Monorepo; the second continues with the plan.
    - **Projects without a folder** (`This repo has <n> SonarQube projects ... Name the folder of each`, followed by their keys): Step 4 → Monorepo, with these keys.
-   - **A decision is needed** (it names the options that would answer it, such as `Run 'sonar init' again with --link <key>.` or `Name its project: sonar init <folder>=<project key>.`): Step 4.
+   - **A decision is needed** (it names the options that would answer it, such as `Run 'sonar init' again with --link <key>.`, `Name its project: sonar init <folder>=<project key>.`, or `pass --dop-setting <key>`): Step 4.
    - **A browser authorization is needed first** (SonarQube Cloud: `Organization '<org>' is not linked to your DevOps platform, which binding the repository needs.`; SonarQube Server: `No personal access token is connected ...` or a token that was rejected): Step 4, offering `--bind`; Step 5.4 then handles the authorization.
-   - **`Project <key> not found.`** for a key that Step 4 found in a file: the file names no project. Say so, then rerun this dry run without the key.
+   - **`Project <key> not found.`** for a key that Step 4 found in a file: the file names no project. Say so, then rerun this dry run without the key. If the user supplied that key, tell them it was not found and go to Step 4 instead of dropping it.
    - **Not signed in**, or `The active SonarQube token is invalid or expired.`: Step 2.
    - **The account has no organization:** Step 3.
    - **Anything else:** relay the message and its hint as printed. When the hint names `sonar auth org`, offer the organization it names, or the result of `sonar list orgs`, as a selector; on confirmation run `sonar auth org <key>` yourself, then repeat this step. Leave any other fix, such as relinking `.sonar-config.json` with the `sonar link` command it prints, to the user.
@@ -88,13 +88,13 @@ Only an interactive `sonar init` can create a first organization. Ask the user t
 
 ### Step 4 — Agree on the project
 
-**Known keys.** Name a folder's project with `<folder>=<key>` when a file in the repository gives its key: a `sonar.projectKey` in the folder's `sonar-project.properties`, `pom.xml` or `build.gradle[.kts]`, or, for the repository root only, in `.sonarlint/connectedMode.json` (`projectKey`) or the CI pipeline. Skip it when the files name different keys for the folder, or when `.sonar-config.json` already maps the folder. Without a known key, name the folder alone: `sonar init` finds its project or creates one.
+**Known keys.** Name a folder's project with `<folder>=<key>` when a file in the repository gives its key: a `sonar.projectKey` in the folder's `sonar-project.properties`, `pom.xml` or `build.gradle[.kts]`, or, for the repository root only, in `.sonarlint/connectedMode.json` (`projectKey`) or the CI pipeline. Skip it when the files name different keys for the folder, when the value is an unexpanded variable or fails project-key validation, or when `.sonar-config.json` already maps the folder. Without a known key, name the folder alone: `sonar init` finds its project or creates one.
 
 Present only the options the Step 1.3 dry run leaves open, as a single-choice selector, in the user's terms:
 
-- **Link the existing project** — when the dry run would link a project (`Would link ...`): the one found for the repository, or the one a known key names. Apply with `--link`, or with the `<folder>=<key>` already in the command.
-- **Create a project bound to this repo** (`--bind`) **(Recommended)** and **Link an existing project** (`<folder>=<key>`) — when the dry run would create a project, or needs a browser authorization first. List `--bind` first. For the key, ask the user, or invoke the sonar-list-projects skill.
-- **Link an existing project** (`<folder>=<key>`) alone — when `sonar init` names only that way forward. Binding is not possible then: no git remote, a remote `sonar init` cannot bind (`--bind is unavailable: ...`), a SonarQube Cloud user who cannot create projects in the organization (`Continuing with existing projects only.`), or no DevOps platform integration on SonarQube Server. If the user has no project to link, tell them `sonar init` cannot create one for this folder, then go to Step 7.
+- **Link the existing project** (`--link`) **(Recommended)** and **Link a different existing project** (`<folder>=<key> --link`) — when the dry run would link a project (`Would link ...`): the one found for the repository, or the one a known key names. Always pass `--link` (after `<folder>=<key>` when a key is named).
+- **Create a project bound to this repo** (`--bind`) **(Recommended)** and **Link an existing project** (`<folder>=<key> --link`) — when the dry run would create a project, or needs a browser authorization first. List `--bind` first. For the key, ask the user, or invoke the sonar-list-projects skill.
+- **Link an existing project** (`<folder>=<key> --link`) and **Cancel** — when `sonar init` names only that way forward. Binding is not possible then: no git remote, a remote `sonar init` cannot bind (`--bind is unavailable: ...`), a SonarQube Cloud user who cannot create projects in the organization (`Continuing with existing projects only.`), or no DevOps platform integration on SonarQube Server. For the key, ask the user, or invoke the sonar-list-projects skill. If the user cancels or has no project to link, tell them `sonar init` cannot create one for this folder, then go to Step 7.
 
 `sonar init` generates the key of every project it creates. If the user wants another key, tell them it cannot create a project under a key they choose: only an existing project can be linked with `<folder>=<key>`.
 
@@ -102,7 +102,7 @@ Present only the options the Step 1.3 dry run leaves open, as a single-choice se
 
 On SonarQube Server, `--bind` creates the project through a DevOps platform integration that an administrator configured. Act on what `sonar init` reports for it:
 
-- `Several DevOps platform settings are configured: pass --dop-setting <key> to choose one.` — offer the `Available keys` it printed as a single-choice selector, validate the chosen key, and pass `--dop-setting <key>` on every later run, dry runs included. Never pass `--dop-setting` on SonarQube Cloud, which rejects it.
+- `Several DevOps platform settings are configured: pass --dop-setting <key> to choose one.` — offer the `Available keys` it printed as a single-choice selector, validate the chosen key, pass `--dop-setting <key>` on every later run, dry runs included, and rerun the dry run with it. Never pass `--dop-setting` on SonarQube Cloud, which rejects it.
 - `No DevOps platform integration is configured on this SonarQube Server.`, an unsupported SonarQube Server version, or a missing `Create Projects` permission — relay the message and its hint: only an administrator can fix them. Offer **Link an existing project** instead, or go to Step 7.
 - A DevOps platform personal access token that is not connected yet — see Step 5.4.
 
@@ -110,17 +110,17 @@ On SonarQube Server, `--bind` creates the project through a DevOps platform inte
 
 Only for a monorepo the user asked for or chose in Step 1 (see Guardrails). Several folders mean one project per folder:
 
-1. Start from the folders the user named, or else the candidates kept in Step 1.1, leaving out those already mapped in `.sonar-config.json`. If detection was skipped, run it now as described there. Never include the repository root, which would nest the other projects in its own.
-2. Unless the user named the folders, show them as a multi-choice selector, with all preselected, labelled by path, build system and name. The user can also name other folders, for example for a build system the detection does not scan.
-3. Name each folder as `<folder>=<key>` when it has a known key (see above), else alone. Validate every folder and key. Then run `sonar init <folders> --non-interactive --dry-run` yourself, without a flag. It prints `Generated project key for <folder>: <key>` for each folder named without a key, then a `Monorepo onboarding preview:` with `Would create project '<key>' for <folder>, bound to the repository`, `Would link <folder> to the existing project '<key>'` and a `Would fail (<n>):` section. For a folder that fails with `Project <key> not found.`, drop its key and preview again; do not ask the user about it.
+1. Start from the folders the user named, or else the candidates kept in Step 1.1, leaving out those already mapped in `.sonar-config.json`. If detection was skipped, run it now as described there. Never include the repository root, which would nest the other projects in its own. If any user-named folder was excluded for being `.` or already mapped, say why; if no unmapped folders remain, report that nothing needs onboarding and go to Step 7.
+2. Unless the user named the folders, show them as a multi-choice selector, with all preselected, labelled by path, build system and name. The user can also name other folders, for example for a build system the detection does not scan. If there are no unmapped candidates, ask the user to name the folders directly. If no folders are selected, say nothing was changed and go to Step 7.
+3. Name each folder as `<folder>=<key>` when the user supplied a key or it has a known key (see above), else alone. Validate every folder and key. Then run `sonar init <folders> --non-interactive --dry-run` yourself, without a flag. If this dry run stops with an auth, organization, `--dop-setting`, or browser-authorization error, handle it as in Step 1.3, SonarQube Server, or Step 5.4 before continuing. Otherwise it prints `Generated project key for <folder>: <key>` for each folder named without a key, then a `Monorepo onboarding preview:` with `Would create project '<key>' for <folder>, bound to the repository`, `Would link <folder> to the existing project '<key>'` and a `Would fail (<n>):` section. For a folder whose key came from a file and fails with `Project <key> not found.`, drop its key and preview again; do not ask the user about it. If the user supplied that key, tell them it was not found and ask whether to give another key, let `sonar init` generate one, or leave the folder out.
 4. Only if some folders would be created, ask how to provision them, as a single-choice selector:
    - **Create projects bound to this repo** (`--bind`) **(Recommended)** — all new folders are created as projects bound to the repository, in one go.
    - **Only map existing projects** (`--link`) — never creates a project; folders without one fail and stay out.
 
-   When no folder would be created, do not ask: use `--link`.
+   When no folder would be created, do not ask: if every folder is under `Would fail`, show the failure reasons and offer to map keys or cancel (go to Step 7); otherwise use `--link`.
 5. Pass the folders and the chosen flag. Always pass the flag. Folders already mapped in `.sonar-config.json` are left as they are.
 
-**Projects without a folder.** When Step 1.3 listed SonarQube projects of this repository that have no folder, preview the folders with `--link` instead of no flag, so that no project is created: `sonar init` maps each folder to the project it created for it. For each folder under `Would fail`, offer the listed keys that are still free, plus **Leave this folder out**, as a selector, then preview again with the chosen `<folder>=<key>`.
+**Projects without a folder.** When Step 1.3 listed SonarQube projects of this repository that have no folder, preview the folders with `--link` instead of no flag, so that no project is created: `sonar init` maps each folder to the project it created for it. For each folder under `Would fail`, offer the listed keys that are still free, plus **Leave this folder out**, as a selector, then preview again with the chosen `<folder>=<key>`. If every folder is left out, say nothing was changed and go to Step 7.
 
 ### Step 5 — Preview, confirm, then apply
 
@@ -129,9 +129,9 @@ Only for a monorepo the user asked for or chose in Step 1 (see Guardrails). Seve
 2. Ask for confirmation with a selector: **Apply** / **Change the plan** / **Cancel**. On a change, go back to Step 4; on cancel, say nothing was created and go to Step 7.
 3. Run the same command without `--dry-run` yourself.
 4. **Browser authorization.** If a preview or a run stops, or fails folders, because the organization is not linked to its DevOps platform (SonarQube Cloud: `Link it in the browser at <url>`), or because the DevOps platform personal access token is not connected, was rejected or timed out (SonarQube Server: `Connect it at <url>` or `Reconnect it at <url>`), give the user the link it printed, wait until they confirm they authorized it, then rerun the same command: the preview again if a preview stopped. If they decline the authorization, do not rerun it: offer a selector of **Link an existing project** (`<folder>=<key>`; back to Step 4, then Step 5 again) / **Cancel** (go to Step 7).
-5. For a monorepo, act on each folder listed under `Failed` in the `Monorepo onboarding summary:`, then rerun the command with the adjusted folders (folders already set up are reported as `Already configured`):
-   - `Project <key> not found.` — the key names no project. Drop it, so that `sonar init` creates the project, and preview the adjusted command again from Step 5.1. Never try another key on your own.
-   - `No project found. Name its project: ...` or `No project was linked or created: ...` — the folder has no project. Offer **Map it to an existing project** (validate the key, then `<folder>=<key>`) / **Leave this folder out**, plus **Create a project bound to this repo** (`--bind`) when the reason ends with `or use --bind`.
+5. For a monorepo, act on each folder listed under `Failed` in the `Monorepo onboarding summary:`, then preview and confirm the adjusted folders from Step 5.1 before applying (folders already set up are reported as `Already configured`). If no folders remain to retry, go straight to Step 6:
+   - `Project <key> not found.` — the key names no project. Never try another key on your own. If the key came from a file and the command used `--bind`, drop it so `sonar init` creates the project; otherwise tell the user and offer **Map it to an existing project** (`<folder>=<key>`) / **Leave this folder out** (plus **Create a project bound to this repo** (`--bind`) when creating is allowed).
+   - `No project found. Name its project: ...` or `No project was linked or created: ...` — the folder has no project. Offer **Map it to an existing project** (ask or invoke the sonar-list-projects skill, validate the key, then `<folder>=<key>`) / **Leave this folder out**, plus **Create a project bound to this repo** (`--bind`) when the reason ends with `or use --bind`.
    - `--bind is unavailable: ...`, `Repository '<slug>' cannot be bound ...`, or `Project '<key>' belongs to another organization ...` — relay the reason, then offer **Map it to an existing project** / **Leave this folder out** / **Cancel** (go to Step 7).
    - A folder under `Skipped` that is `already mapped to '<key>'`: relay the warning, which names the `sonar link` command that would remap it. Leave remapping to the user.
 
@@ -148,19 +148,19 @@ Only for a monorepo the user asked for or chose in Step 1 (see Guardrails). Seve
 
 Missing results are not zero findings: a pending, missing or unfetched analysis means unknown, never clean. A failed quality gate judges the code, not the setup: onboarding still succeeded, and the gate's failures are findings to work on. For a project that already existed (linked or already set up), the results are the last analysis on the server: say that they do not cover the user's uncommitted local changes.
 
-Print a summary:
+Print a summary (use `⚠️` instead of `✅` when the last line starts with `Setup incomplete.`):
 
 ```
 ✅ <the last line of sonar init>
 
   Project:       <project-key> — <Project dashboard link printed by sonar init>
   Setup:         <created and bound to the repository | linked to an existing project | already set up>
-  Analysis:      <automatic analysis started | analyzed in CI, not set up yet | last server analysis, not your local changes>
+  Analysis:      <automatic analysis started | CI analysis configured in <file> | analyzed in CI, not set up yet | last server analysis, not your local changes>
   Quality gate:  <passed | failed | results could not be fetched>
   Next:          <the What's next items of sonar init, except sonar integrate>
 ```
 
-Omit the quality gate line when `sonar init` printed no `Quality gate:` or `Could not fetch` line. On SonarQube Server, add a `CI pipeline:` line: the file `sonar init` created or added a job to, or `not generated` with its reason. For a monorepo, list one line per folder from the `Monorepo onboarding summary:` instead of the project lines, with the folders that failed or were left out.
+Omit the quality gate line when `sonar init` printed no `Quality gate:` or `Could not fetch` line. On SonarQube Server, when `sonar init` reports CI pipeline generation, add a `CI pipeline:` line: the file `sonar init` created or added a job to, or `not generated` with its reason. For a monorepo, list one line per folder from the `Monorepo onboarding summary:` instead of the project lines, with the folders that failed or were left out.
 
 For the gate's conditions or the issue list, invoke the sonar-quality-gate or sonar-list-issues skill with the project key; to check local changes before they are analyzed on the server, the sonar-analyze skill.
 
