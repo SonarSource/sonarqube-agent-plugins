@@ -36,9 +36,9 @@ Collect what the scenario needs, and validate it before putting it into the comm
 
 | Scenario                       | Information needed                                            | Allowed pattern                                         |
 | ------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------- |
-| SonarQube Cloud — EU (default) | organization key (e.g. `my-org`)                              | `^[a-zA-Z0-9_\-]+$`                                     |
-| SonarQube Cloud — US           | organization key + confirm US region (`https://sonarqube.us`) | `^[a-zA-Z0-9_\-]+$`                                     |
-| SonarQube Cloud — AU           | organization key + confirm AU region (`https://sonarqube.au`) | `^[a-zA-Z0-9_\-]+$`                                     |
+| SonarQube Cloud — EU (default) | organization key (e.g. `my-org`)                              | `^[a-zA-Z0-9_.\-]+$`                                    |
+| SonarQube Cloud — US           | organization key + confirm US region (`https://sonarqube.us`) | `^[a-zA-Z0-9_.\-]+$`                                    |
+| SonarQube Cloud — AU           | organization key + confirm AU region (`https://sonarqube.au`) | `^[a-zA-Z0-9_.\-]+$`                                    |
 | SonarQube Server               | server URL (e.g. `https://sonarqube.yourcompany.com`)         | `http://` or `https://` URL, no spaces, quotes or `;&|` |
 
 Build the login command and show it to the user:
