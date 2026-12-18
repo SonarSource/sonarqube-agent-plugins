@@ -255,8 +255,8 @@ MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqub
 
 ```
 /sonarqube:sonar-onboard
-/sonarqube:sonar-onboard --path services/api
-/sonarqube:sonar-onboard --monorepo
+/sonarqube:sonar-onboard services/api
+/sonarqube:sonar-onboard services/api services/web
 ```
 
 #### List projects
