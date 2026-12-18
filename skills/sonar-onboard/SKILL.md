@@ -76,16 +76,17 @@ Read every `sonar init` run by its exit code and its last line, which states the
    - **A browser authorization is needed first** (SonarQube Cloud: `Organization '<org>' is not linked to your DevOps platform, which binding the repository needs.`; SonarQube Server: `No personal access token is connected ...` or a token that was rejected): Step 4, offering `--bind`; Step 5.4 then handles the authorization.
    - **`Project <key> not found.`** for a key that Step 4 found in a file: the file names no project. Say so, then rerun this dry run without the key. If the user supplied that key, tell them it was not found and go to Step 4 instead of dropping it.
    - **Not signed in**, or `The active SonarQube token is invalid or expired.`: Step 2.
-   - **The account has no organization:** Step 3.
    - **Anything else:** relay the message and its hint as printed. When the hint names `sonar auth org`, offer the organization it names, or the result of `sonar list orgs`, as a selector; on confirmation run `sonar auth org <key>` yourself, then repeat this step. Leave any other fix, such as relinking `.sonar-config.json` with the `sonar link` command it prints, to the user.
 
 ### Step 2 — Login
 
 Invoke the sonar-login skill. It selects the connection type, builds the `sonar auth login` command for the user to run, and verifies the login. Once it reports a successful login (the connected server, plus the organization for SonarQube Cloud), repeat Step 1.3. If the user stops without logging in, tell them nothing was set up, that rerunning this skill resumes from the login, and stop: do not offer `sonar integrate`, which needs a login too.
 
+A SonarQube Cloud login needs an organization. Go to Step 3 instead when the user says they have no SonarQube Cloud organization yet (for example, when sonar-login asks for its key), or when the login fails with `You are not a member of any organization.` A login that fails with `You are not a member of organization '<org>'.` names a wrong key: let sonar-login ask for another one.
+
 ### Step 3 — No organization
 
-Only an interactive `sonar init` can create a first organization. Ask the user to run `sonar init` in their own terminal and to stop once the organization exists (they may continue there instead; Step 1 picks up whatever they completed). When they confirm, repeat Step 1. If `sonar init` reported that organization creation is not available, relay its hint (an administrator must add them to an organization), then go to Step 7. The same applies if the user declines to create an organization.
+An interactive `sonar init` signs the user in and offers to create a first organization on the Free plan. Ask the user to run `sonar init` in their own terminal and to stop once the organization exists (they may continue there instead; Step 1 picks up whatever they completed). Never create the organization yourself. When they confirm, repeat Step 1. If `sonar init` reported that organization creation is not available, relay its hint (an administrator must add them to an organization), then go to Step 7. If the user declines to create one, relay the `Create or join an organization, then run 'sonar init' again: <url>` step it printed, then go to Step 7; the same applies if they decline to run `sonar init` at all.
 
 ### Step 4 — Agree on the project
 
