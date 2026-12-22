@@ -16,21 +16,17 @@ sonar-list-projects                      # list all accessible projects
 sonar-list-projects my-project              # search by name or key
 ```
 
-## Connection
-
-Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
-
-If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. For a configured connection with missing tools, offer `sonar-integrate` for connection and tool-permission diagnostics. Do not run container-runtime probes from this skill. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
+Follow the [connection rules](../../references/sonarqube.md#connection) for project discovery.
 
 ## Instructions
 
 ### Step 1: Parse optional search term from the user-provided arguments
 
-- If the user provided a search term (not a flag), pass it as `--query`.
+- If the user provided a search term (not a flag), use it as the search term for Step 3.
 
 ### Step 2: Validate arguments
 
-If a `--query` search term was provided, validate it matches `^[a-zA-Z0-9_\-\. ]+$`. If it does not, stop and tell the user what was rejected — do not run the command.
+Before using the CLI with `--query`, validate it matches `^[a-zA-Z0-9_\-\. ]+$`. If it does not, stop and tell the user what was rejected — do not run the command.
 
 ### Step 3: Fetch projects
 
@@ -67,12 +63,12 @@ Found **8 project(s)**:
 ```markdown
 ## SonarQube Projects
 
-No projects found. If you expected results, check your authentication with `sonar auth status`.
+No projects found. If you expected results, check the search term and project access.
 ```
 
 **If the result is paginated** (500 projects returned), note: *"Showing first 500 projects. Use a search term to narrow results."*
 
 ### Step 5: Next steps
 
-- To list issues: *"Invoke the sonar-list-issues skill with the project key, or ensure `sonar.projectKey` is in `sonar-project.properties` — the CLI always requires `-p`."*
+- To list issues: *"Invoke the sonar-list-issues skill with the selected project key."*
 - To check the quality gate: *"Invoke the sonar-quality-gate skill — use the selected project key."*

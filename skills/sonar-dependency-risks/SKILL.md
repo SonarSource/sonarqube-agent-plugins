@@ -21,19 +21,11 @@ sonar-dependency-risks my-project --branch feature/auth
 sonar-dependency-risks my-project --pr 42
 ```
 
-## Connection
-
-Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
-
-If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. For a configured connection with missing tools, offer `sonar-integrate` for connection and tool-permission diagnostics. Do not run container-runtime probes from this skill. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
-
-For CLI API requests, percent-encode each query value separately and safely quote the complete URL. Do not interpolate unchecked input into shell text. Preserve the selected project and branch or PR context.
-
 ## Instructions
 
 ### Step 1: Resolve the project key
 
-Use the explicit project key first, then `sonar.projectKey` from the repository's `sonar-project.properties`. If neither supplies a key, ask for the key and wait. A missing key alone does not require integration setup. Do not depend on an MCP default project. Pass the resolved key whenever the operation's schema accepts it, even when that parameter is optional. For file operations, use `<project-key>:<project-relative-path>`; preserve an explicit full file key and ask if it conflicts with an explicit project.
+Follow the [SonarQube connection and project scope rules](../../references/sonarqube.md).
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -73,7 +65,8 @@ The SCA REST endpoint uses `branchKey` and `pullRequestKey`; the MCP tool uses `
 
 Paginate the same way as the MCP call, using `page.total` from the response to know when you have every result. Each entry in `issuesReleases` carries the risk `key`, `status`, `severity`, `vulnerabilityId`, and the package under `release`.
 
-If this also fails, report the error and the applicable setup or project-access step.
+Report any cap or partial result. If the caller is `sonar-triage-dependency-risks`, return the raw findings in retrieval order
+with any warnings or errors and skip the display steps.
 
 ### Step 4: Format the results
 
@@ -116,4 +109,4 @@ Omit columns that are not present in the response. Omit severity sections that h
 
 - To fix a vulnerable dependency: *"Ask me to update `<dependency>` to a safe version."*
 - To check the quality gate: *"Invoke the sonar-quality-gate skill (use the resolved project key)."*
-- To check code-level security issues: *"Invoke the sonar-list-issues skill with the project key (or use `sonar.projectKey` in the repo) with filters as needed — `sonar list issues` always requires `-p`."*
+- To check code-level security issues: *"Invoke the sonar-list-issues skill with the selected project key."*

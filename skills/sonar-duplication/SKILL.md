@@ -19,19 +19,11 @@ sonar-duplication my-project --page-size 100 --page 2   # single page of results
 sonar-duplication my-project --file src/auth/login.py   # duplication detail for one file
 ```
 
-## Connection
-
-Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
-
-If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. For a configured connection with missing tools, offer `sonar-integrate` for connection and tool-permission diagnostics. Do not run container-runtime probes from this skill. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
-
-For CLI API requests, percent-encode each query value separately and safely quote the complete URL. Do not interpolate unchecked input into shell text. Preserve the selected project and branch or PR context.
-
 ## Instructions
 
 ### Step 1: Resolve the project key
 
-Use the explicit project key first, then `sonar.projectKey` from the repository's `sonar-project.properties`. If neither supplies a key, ask for the key and wait. A missing key alone does not require integration setup. Do not depend on an MCP default project. Pass the resolved key whenever the operation's schema accepts it, even when that parameter is optional. For file operations, use `<project-key>:<project-relative-path>`; preserve an explicit full file key and ask if it conflicts with an explicit project.
+Follow the [SonarQube connection and project scope rules](../../references/sonarqube.md).
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -112,7 +104,7 @@ Call `mcp__sonarqube__get_duplications`:
 }
 ```
 
-The file key format is `<projectKey>:<path>`, e.g. `my-project:src/auth/login.py`. If the user provides a path, prepend the resolved project key. Omit `pullRequest` when `--pr` was not given.
+Omit `pullRequest` when `--pr` was not given.
 
 > **Permission:** This call requires **Browse** permission on the file’s project. If the tool returns a permission or authorization error, tell the user they need the **Browse** role on the project and that they may need a role with code-view access.
 

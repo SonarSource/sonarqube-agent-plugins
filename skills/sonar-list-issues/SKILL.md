@@ -23,17 +23,11 @@ sonar-list-issues my-project --file 'src/auth/login form.py' --new-code
 sonar-list-issues my-project --new-code                    # only on new code
 ```
 
-## Connection
-
-Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
-
-If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. For a configured connection with missing tools, offer `sonar-integrate` for connection and tool-permission diagnostics. Do not run container-runtime probes from this skill. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
-
 ## Instructions
 
 ### Step 1: Resolve the project key
 
-Use the explicit project key first, then `sonar.projectKey` from the repository's `sonar-project.properties`. If neither supplies a key, ask for the key and wait. A missing key alone does not require integration setup. Do not depend on an MCP default project. Pass the resolved key whenever the operation's schema accepts it, even when that parameter is optional. For file operations, use `<project-key>:<project-relative-path>`; preserve an explicit full file key and ask if it conflicts with an explicit project.
+Follow the [SonarQube connection and project scope rules](../../references/sonarqube.md).
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -68,13 +62,22 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
 
 ### Step 4: Fetch issues
 
-**MCP:** Call `mcp__sonarqube__search_sonar_issues_in_projects` with `projectKeys: [<project-key>]`. Map severity values to the schema's `severities` array, statuses to `issueStatuses`, `--branch` to `branch`, `--pr` to `pullRequest`, and `--new-code` to `inNewCodePeriod: true`. For `--file`, use the component key in `files`, not a raw path. With `--new-code` and a file, supply only that file key when the schema requires exactly one entry across `projectKeys` and `files`; the file key identifies the project.
-
-Inspect the exposed schema. Standard Experience severities (MINOR, MAJOR, CRITICAL) can differ from MCP's MQR severities. Use the CLI for a requested filter the tool cannot express faithfully; if it is unavailable, explain the limitation and ask before changing the filter. Do not silently drop filters. For a full path, build its component key from the resolved project key. A unique filename or directory can require fetching all project issues and selecting matching returned component paths. For a directory, include only its own files, not subdirectories. If uniqueness cannot be established, ask for the full path. Do not broaden the requested scope. Follow returned paging information and report a partial page or server cap. Format MCP results using Step 5.
-
-**CLI fallback:** If the required tool or filter is unavailable, use `sonar list issues`.
-
-Build and run the command using a shell command. **Always** pass **`-p`** with the key resolved in Step 1. Single-quote the validated `--file` value so spaces remain part of one argument; do not interpolate an unvalidated path.
+1. **Map filters.** Inspect the schema of `mcp__sonarqube__search_sonar_issues_in_projects`.
+   Map `--severities` to `severities`, `--statuses` to `issueStatuses`, `--branch` to `branch`,
+   `--pr` to `pullRequest` and `--new-code` to `inNewCodePeriod: true`.
+   Standard Experience values such as MINOR, MAJOR and CRITICAL may not match MQR severities.
+   If a filter cannot be represented faithfully, go to the fallback without issuing a broader query.
+2. **Resolve the component.** Start with `projectKeys: [<project-key>]`.
+   - For a project-relative file path, pass its component key in `files`. With `--new-code`, when the schema requires
+     exactly one entry across `projectKeys` and `files`, send only the file key in `files`.
+   - For a filename or directory, keep the project and other filters, then match returned component paths across all pages.
+     Match a filename to one unique path. For a directory, match the immediate parent only, excluding subdirectories.
+     If uniqueness is uncertain, ask for the full path.
+3. **Page through results.** Follow the returned paging metadata. Report any cap or incomplete page.
+   Never infer uniqueness from a partial list. Format matching results using Step 5.
+4. **Fall back to the CLI** if the tool is missing or cannot express the request. Preserve every filter.
+   If no backend supports the full request, explain the limitation and ask before changing it.
+   Validate arguments using Step 3, always pass `-p`, and single-quote the validated file path.
 
 ```bash
 sonar list issues -p <project-key> --format toon [--severities <values>] [--statuses <values>] [--branch <name> | --pull-request <id>] [--file '<path>'] [--new-code]
