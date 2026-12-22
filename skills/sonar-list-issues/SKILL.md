@@ -7,7 +7,7 @@ allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__search_sonar_issues_in
 
 # SonarQube — List Issues
 
-Search and filter issues through MCP, with an authenticated CLI fallback. The CLI always requires `-p <project-key>`.
+Search and filter issues through MCP, with an authenticated CLI fallback.
 
 ## Usage
 
@@ -33,13 +33,19 @@ Ask before changing the connection. Stop if declined. Retry after setup.
 
 ## Instructions
 
-### Step 1: Resolve the project key
+### Step 1: Identify the target
 
-Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
-Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+A full file key already identifies the project. Use it directly. If it conflicts with an explicit project, ask which to use.
+For a relative file path, build `<project-key>:<project-relative-path>` after resolving the project.
+
+Use an explicit project key first. Otherwise, check the applicable `.sonar-config.json` mapping or
+`sonar.projectKey` in `sonar-project.properties`. Use discovery on the selected backend when it identifies one matching project.
+Ask only if the operation still needs a project and the target is missing or ambiguous. Never guess a default.
+
+For a project request, always constrain MCP by project or file. Never omit both to discover the project.
+Only search across projects when explicitly requested and supported by the tool. Skip local project selection in that case.
+
 Preserve the selected branch or PR across pages and fallbacks. If neither backend supports it, stop and explain. Never substitute the default branch.
-
-For file keys, use `<project-key>:<project-relative-path>`. Keep a supplied full key and ask if it conflicts with the selected project.
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -56,9 +62,9 @@ For file keys, use `<project-key>:<project-relative-path>`. Keep a supplied full
 
 > `sonar list issues` does **not** support filtering by issue type, rule, or tag, nor `--component` or `--resolved` flags. Only the options above (plus `--format`, `--page`, and `--page-size`) exist. For additional filtering, inspect the exposed schema of `mcp__sonarqube__search_sonar_issues_in_projects` and use only the parameters it supports.
 
-### Step 3: Validate CLI arguments
+### Step 3: Validate CLI arguments only on fallback
 
-Before building the command, validate each user-supplied value against the following rules. If any value fails validation, stop and tell the user what was rejected and why — do not run the command. Validate the resolved project key (from args or `sonar-project.properties`) against the project-key pattern before running the CLI.
+Before building the command, validate each user-supplied value against the following rules. If any value fails validation, stop and tell the user what was rejected and why — do not run the command. Validate any project key passed with `-p` against the project-key pattern before running the CLI.
 
 | Argument       | Allowed pattern                                                                       |
 | -------------- | ------------------------------------------------------------------------------------- |
@@ -79,8 +85,8 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
    `--pr` to `pullRequest` and `--new-code` to `inNewCodePeriod: true`.
    Standard Experience values such as MINOR, MAJOR and CRITICAL may not match MQR severities.
    If a filter cannot be represented faithfully, go to the fallback without issuing a broader query.
-2. **Resolve the component.** Start with `projectKeys: [<project-key>]`.
-   - For a project-relative file path, pass its component key in `files`. With `--new-code`, when the schema requires
+2. **Resolve the component.** For one project, use `projectKeys: [<project-key>]` unless a full key in `files` already scopes the query.
+   - For a specific file, pass its full component key in `files`. With `--new-code`, when the schema requires
      exactly one entry across `projectKeys` and `files`, send only the file key in `files`.
    - For a filename or directory, keep the project and other filters, then match returned component paths across all pages.
      Match a filename to one unique path. For a directory, match the immediate parent only, excluding subdirectories.
@@ -89,13 +95,15 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
    Never infer uniqueness from a partial list. Format matching results using Step 5.
 4. **Fall back to the CLI** if the tool is missing or cannot express the request. Preserve every filter.
    If no backend supports the full request, explain the limitation and ask before changing it.
-   Validate arguments using Step 3, always pass `-p`, and single-quote the validated file path.
+   The CLI targets one project. Pass a known key with `-p` or let the CLI discover the current project.
+   Never substitute a local project for a cross-project search. Convert a full file key to the matching
+   project and relative path before Step 3 validation. Single-quote the validated path.
 
 ```bash
-sonar list issues -p <project-key> --format toon [--severities <values>] [--statuses <values>] [--branch <name> | --pull-request <id>] [--file '<path>'] [--new-code]
+sonar list issues [-p <project-key>] --format toon [--severities <values>] [--statuses <values>] [--branch <name> | --pull-request <id>] [--file '<path>'] [--new-code]
 ```
 
-Only include optional flags that were provided. Emit `--new-code` on its own, without a value.
+Keep the resolved scope and include only requested filters. Emit `--new-code` on its own, without a value.
 
 ### Step 5: Format the results
 

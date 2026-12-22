@@ -26,15 +26,14 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
-Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
-Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+Pass any explicit project key to `sonar-dependency-risks`. Otherwise let that skill resolve the project.
 Reject simultaneous `--branch` and `--pr`.
-State the selected project, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
+State the project if known, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 
 ## 2. Fetch and normalize findings
 
-Delegate connection and retrieval to `sonar-dependency-risks` for stored results with the resolved project key and the selected `--branch` or `--pr`.
-Request the raw findings in retrieval order, before grouping by severity. If the fetch fails, relay the error and stop.
+Delegate connection and retrieval to `sonar-dependency-risks` for stored results with the selected `--branch` or `--pr`.
+Request the resolved project identity and raw findings in retrieval order, before grouping by severity. If the fetch fails, relay the error and stop.
 Carry any partial-result warning into the report.
 
 Keep only risks whose `type` is `VULNERABILITY` and whose `status` is `OPEN` or `CONFIRM`. Never triage `MALWARE` risks by reachability, because malicious packages can execute at install time; list them first in the report as requiring immediate removal. License risks (`PROHIBITED_LICENSE`) have no reachability to assess; mention their count and leave them out. For each in-scope result, retain its key, CVE or vulnerability ID, severity, status, package name, version, package manager, direct or transitive status, and original result index. Group results by package and package manager.

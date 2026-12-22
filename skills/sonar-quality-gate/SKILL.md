@@ -30,10 +30,15 @@ Percent-encode each query value separately and quote the entire CLI URL. Never i
 
 ## Instructions
 
-### Step 1: Resolve the project key
+### Step 1: Identify the target
 
-Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
-Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+For MCP gate status, a supplied `analysisId` or `projectId` is sufficient when supported. Use that identifier
+without asking for a key. Never substitute the current project or latest analysis for a specific analysis.
+
+Use an explicit project key first. Otherwise, check the applicable `.sonar-config.json` mapping or
+`sonar.projectKey` in `sonar-project.properties`. Use discovery on the selected backend when it identifies one matching project.
+Ask only if the operation still needs a project and the target is missing or ambiguous. Never guess a default.
+
 Preserve the selected branch or PR across pages and fallbacks. If neither backend supports it, stop and explain. Never substitute the default branch.
 
 ### Step 2: Parse optional filters from the user-provided arguments
@@ -47,20 +52,21 @@ Preserve the selected branch or PR across pages and fallbacks. If neither backen
 
 ### Step 3: Fetch the quality gate
 
-Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with `projectKey` and the selected
-`branch` or `pullRequest`. If the tool is missing or cannot query that context, fetch the gate with the CLI below.
+Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the Step 1 identifier (`projectKey`, `projectId` or `analysisId`) and the selected
+`branch` or `pullRequest`. If the tool is missing or cannot query that context, use the CLI only if it can preserve the exact target.
 
 Only `sonar quality-gate status` provides worst-offender breakdowns. For an explicit offender request, use that command
-for both the gate and the breakdown in one call. If it cannot run or lacks breakdowns, report the available gate
+for both the gate and the breakdown in one call when it supports that target. If it cannot run or lacks breakdowns, report the available gate
 (using MCP when available), explain that offender details are unavailable and stop.
 
 Before interpolating a command, validate project keys against `^[a-zA-Z0-9_\-\.:]+$`, branch names against `^[a-zA-Z0-9_\-\./]+$`, and pull request IDs as digits only. Reject invalid values rather than altering them.
 
 ```bash
-sonar quality-gate status -p <project-key> [--branch <name> | --pull-request <id>] --format json
+sonar quality-gate status [-p <project-key>] [--branch <name> | --pull-request <id>] --format json
 ```
 
-Always pass `-p`. Parse the JSON output. If an older CLI lacks the command, fetch status and conditions from
+Pass a known key with `-p` or let the CLI discover the current project. Parse the JSON output.
+If an older CLI lacks the command, resolve the key for the same project before fetching status and conditions from
 `sonar api get "/api/qualitygates/project_status?projectKey=<project-key>[&branch=<name>][&pullRequest=<id>]"`
 and read `projectStatus`.
 
@@ -147,7 +153,7 @@ MCP and API response envelopes can vary. Read the exposed schema and returned pa
 
 Present a concise report:
 
-1. **Headline** — Map top-level `status` to plain language (e.g. `OK` → passed, `ERROR` → failed). Include project key and branch/PR context if known.
+1. **Headline** — Map top-level `status` to plain language (e.g. `OK` → passed, `ERROR` → failed). Include the identifier and branch/PR context when known.
 2. **Conditions table** — One row per element of `conditions`, columns at minimum:
    - **Metric** — `metricKey` (humanize lightly if you know the name; otherwise keep the key).
    - **Condition status** — `status`.
@@ -194,9 +200,9 @@ when supported. Use `--top <n>` to limit entries per breakdown.
 
 ### Step 6: Deeper metrics (`get_component_measures`)
 
-To investigate **beyond** the gate (e.g. overall coverage, line coverage, bug counts, detailed ratings), call **`mcp__sonarqube__get_component_measures`** with the same branch/PR context if applicable, and pass `metricKeys` for the measures you need. Pass the resolved project key using the tool schema (you can start from the `metricKey` values that failed or from the [SonarQube metric keys](https://docs.sonarsource.com/) documentation).
+To investigate **beyond** the gate (e.g. overall coverage, line coverage, bug counts, detailed ratings), call **`mcp__sonarqube__get_component_measures`** with the same branch/PR context if applicable, and pass `metricKeys` for the measures you need. Resolve a key only if required by the measures tool for the same target (you can start from the `metricKey` values that failed or from the [SonarQube metric keys](https://docs.sonarsource.com/) documentation).
 
-**If the tool is unavailable, fall back to `sonar api`** with the project key resolved in Step 1:
+**If the tool is unavailable, fall back to `sonar api`** after resolving a project key for the same target. Skip this fallback if it cannot preserve the requested analysis:
 
 ```bash
 sonar api get "/api/measures/component?component=<project-key>&metricKeys=<comma-separated-keys>[&branch=<name>][&pullRequest=<id>]"

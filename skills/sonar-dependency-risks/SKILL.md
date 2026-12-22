@@ -33,10 +33,12 @@ Percent-encode each query value separately and quote the entire CLI URL. Never i
 
 ## Instructions
 
-### Step 1: Resolve the project key
+### Step 1: Identify the target
 
-Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
-Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+Use an explicit project key first. Otherwise, check the applicable `.sonar-config.json` mapping or
+`sonar.projectKey` in `sonar-project.properties`. Use discovery on the selected backend when it identifies one matching project.
+Ask only if the operation still needs a project and the target is missing or ambiguous. Never guess a default.
+
 Preserve the selected branch or PR across pages and fallbacks. If neither backend supports it, stop and explain. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments
@@ -77,7 +79,7 @@ The SCA REST endpoint uses `branchKey` and `pullRequestKey`; the MCP tool uses `
 
 Paginate the same way as the MCP call, using `page.total` from the response to know when you have every result. Each entry in `issuesReleases` carries the risk `key`, `status`, `severity`, `vulnerabilityId`, and the package under `release`.
 
-Report any cap or partial result. If the caller is `sonar-triage-dependency-risks`, return the raw findings in retrieval order
+Report any cap or partial result. If the caller is `sonar-triage-dependency-risks`, return the resolved project key and raw findings in retrieval order
 with any warnings or errors and skip the display steps.
 
 ### Step 4: Format the results

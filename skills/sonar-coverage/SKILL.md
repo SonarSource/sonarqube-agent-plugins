@@ -30,13 +30,16 @@ Percent-encode each query value separately and quote the entire CLI URL. Never i
 
 ## Instructions
 
-### Step 1: Resolve the project key
+### Step 1: Identify the target
 
-Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
-Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+A full file key already identifies the project. Use it directly. If it conflicts with an explicit project, ask which to use.
+For a relative file path, build `<project-key>:<project-relative-path>` after resolving the project.
+
+Use an explicit project key first. Otherwise, check the applicable `.sonar-config.json` mapping or
+`sonar.projectKey` in `sonar-project.properties`. Use discovery on the selected backend when it identifies one matching project.
+Ask only if the operation still needs a project and the target is missing or ambiguous. Never guess a default.
+
 Preserve the selected PR across pages and fallbacks. If neither backend supports it, stop and explain. Never substitute the default branch.
-
-For file keys, use `<project-key>:<project-relative-path>`. Keep a supplied full key and ask if it conflicts with the selected project.
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -80,7 +83,7 @@ Files with lowest coverage (worst first):
 If no files are returned (all files exceed the threshold), say: *"All files meet the coverage threshold."*
 
 Then offer to drill in:
-*"Ask me to inspect any of these files for uncovered lines, or invoke the sonar-coverage skill with `--file <file-key>` (use the resolved project key)."*
+*"Ask me to inspect any of these files for uncovered lines, or invoke the sonar-coverage skill with `--file <file-key>`."*
 
 **If `mcp__sonarqube__search_files_by_coverage` is unavailable, fall back to `sonar api`.** Use the project key resolved in Step 1.
 
@@ -136,4 +139,4 @@ If this also fails, report the specific error and the required connection or acc
 
 - To write tests for uncovered lines: *"Ask me to add tests for the uncovered lines above."*
 - To check for quality issues in the same file: *"Invoke `sonar-list-issues <resolved-project-key> --file <project-relative-file-path>`."* Resolve the project key first if needed. Pass the file path (e.g. `src/auth/login.py`), not the SonarQube component key (`my-project:src/auth/login.py`); quote paths containing spaces.
-- To check the quality gate: *"Invoke the sonar-quality-gate skill (use the resolved project key)."*
+- To check the quality gate: *"Invoke the sonar-quality-gate skill."*
