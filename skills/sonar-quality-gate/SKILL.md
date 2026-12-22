@@ -43,9 +43,9 @@ Use the explicit project key first, then `sonar.projectKey` from the repository'
 
 ### Step 3: Fetch the quality gate
 
-**MCP:** Call `mcp__sonarqube__get_project_quality_gate_status` with the resolved `projectKey`. Include `branch` or `pullRequest` only when requested and supported by the exposed schema. Report the returned status and every condition using Step 4. Hosted MCP needs no local CLI or Docker.
+**MCP:** Check the exposed schema before calling `mcp__sonarqube__get_project_quality_gate_status`. Pass the resolved `projectKey` and the requested `branch` or `pullRequest`. If the tool cannot express the requested branch or PR context, use the authenticated CLI fallback. If the CLI is unavailable, report that the requested gate cannot be fetched and stop without querying or substituting the default branch gate. Apply this context check to every operation below, including deeper metrics. Report the returned status and every condition using Step 4. Hosted MCP needs no local CLI or Docker.
 
-**CLI fallback or requested breakdown:** When the tool is unavailable, or the user requests worst offenders that the tool does not return, use the authenticated CLI. Do not require the CLI to complete an MCP gate-status report. If breakdowns are requested but the CLI is unavailable, report the gate conditions and that limitation. Offer MCP detail for supported measures, coverage, duplication, issues or dependency risks; do not invent a breakdown.
+**CLI fallback or requested breakdown:** When the tool is unavailable, cannot express the requested branch or PR context, or does not return requested worst offenders, use the authenticated CLI. Preserve the requested context in the command. Do not require the CLI to complete an MCP gate-status report. If breakdowns are requested but the CLI is unavailable, report the gate conditions and that limitation. Offer MCP detail for supported measures, coverage, duplication, issues or dependency risks; do not invent a breakdown.
 
 Before interpolating a command, validate project keys against `^[a-zA-Z0-9_\-\.:]+$`, branch names against `^[a-zA-Z0-9_\-\./]+$`, and pull request IDs as digits only. Reject invalid values rather than altering them.
 
