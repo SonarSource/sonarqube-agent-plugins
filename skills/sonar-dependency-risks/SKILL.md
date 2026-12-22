@@ -21,11 +21,23 @@ sonar-dependency-risks my-project --branch feature/auth
 sonar-dependency-risks my-project --pr 42
 ```
 
+## Connection
+
+Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
+Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
+Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+If neither backend is available, offer `sonar-integrate` for hosted MCP setup or diagnostics.
+Ask before changing the connection. Stop if declined. Retry after setup.
+
+Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
+
 ## Instructions
 
 ### Step 1: Resolve the project key
 
-Follow the [SonarQube connection and project scope rules](../../references/sonarqube.md).
+Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
+Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+Preserve the selected branch or PR across pages and fallbacks. If neither backend supports it, stop and explain. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments
 

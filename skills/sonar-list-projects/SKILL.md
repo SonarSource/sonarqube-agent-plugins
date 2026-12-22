@@ -16,7 +16,13 @@ sonar-list-projects                      # list all accessible projects
 sonar-list-projects my-project              # search by name or key
 ```
 
-Follow the [connection rules](../../references/sonarqube.md#connection) for project discovery.
+## Connection
+
+Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
+Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
+Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+If neither backend is available, offer `sonar-integrate` for hosted MCP setup or diagnostics.
+Ask before changing the connection. Stop if declined. Retry after setup.
 
 ## Instructions
 

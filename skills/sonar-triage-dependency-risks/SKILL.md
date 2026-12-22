@@ -26,11 +26,14 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
-Follow the [SonarQube connection and project scope rules](../../references/sonarqube.md). Reject simultaneous `--branch` and `--pr`; preserve the chosen context. State the selected project, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
+Use the explicit project key, then `sonar.projectKey` in `sonar-project.properties`. If missing, ask and wait.
+Never rely on an MCP default. Pass the key whenever the schema accepts it, even when optional.
+Reject simultaneous `--branch` and `--pr`.
+State the selected project, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 
 ## 2. Fetch and normalize findings
 
-Invoke `sonar-dependency-risks` for stored results with the resolved project key and the selected `--branch` or `--pr`.
+Delegate connection and retrieval to `sonar-dependency-risks` for stored results with the resolved project key and the selected `--branch` or `--pr`.
 Request the raw findings in retrieval order, before grouping by severity. If the fetch fails, relay the error and stop.
 Carry any partial-result warning into the report.
 

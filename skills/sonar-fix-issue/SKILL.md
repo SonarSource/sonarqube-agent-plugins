@@ -17,7 +17,15 @@ sonar-fix-issue python:S2077 src/auth/login.py
 sonar-fix-issue Remove unused variable in MyClass.java
 ```
 
-Follow the [connection rules](../../references/sonarqube.md#connection) for rule lookup.
+## Connection
+
+Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
+Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
+Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+If neither backend is available, offer `sonar-integrate` for hosted MCP setup or diagnostics.
+Ask before changing the connection. Stop if declined. Retry after setup.
+
+Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
 
 ## Instructions
 
