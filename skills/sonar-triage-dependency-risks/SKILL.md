@@ -13,12 +13,12 @@ Use this skill to determine whether SonarQube SCA findings are reachable in the 
 
 Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
 
-If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. A configured connection with missing tools needs a connection-status or tool-permission check. Check a container runtime only when the actual configuration uses one. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
+If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. For a configured connection with missing tools, offer `sonar-integrate` for connection and tool-permission diagnostics. Do not run container-runtime probes from this skill. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
 
 ## Guardrails
 
 - Triage only `VULNERABILITY` findings with status `OPEN` or `CONFIRM`. Preserve the order in which they were returned in the final report.
-- Never classify a risk as `NOT_VULNERABLE` from a clean search unless the advisory identifies a narrow vulnerable API and the search covers all runtime-reachable code.
+- Never classify a risk as `NOT_VULNERABLE` from a clean search unless the advisory identifies a narrow vulnerable API and the search covers all runtime-reachable code. Every source-based `NOT_VULNERABLE` or proposed SAFE verdict also requires verified source identity as described in Step 3.
 - Never classify a transitive dependency (`release.directSummary` is `false`) as `NOT_VULNERABLE` because the project's own code has no call sites. The parent library may call the vulnerable API, and semantic navigation does not index dependency code. Cap such verdicts at `NEEDS_HUMAN` unless the advisory is withdrawn or the dependency is non-runtime.
 - Treat a search with timed-out files (`timed_out_files`) or code in a language that semantic navigation does not support as incomplete. An incomplete search ends in `NEEDS_HUMAN`, never `NOT_VULNERABLE`.
 - Treat reflection, generated code, framework wiring, plugin loading, configuration-driven execution, and uncertain advisory details as `NEEDS_HUMAN` unless a focused subagent investigation produces decisive evidence.
@@ -52,7 +52,11 @@ Keep only risks whose `type` is `VULNERABILITY` and whose `status` is `OPEN` or 
 
 For each unique package version, call `mcp__sonarqube__check_dependency`. If that tool is unavailable (for example, risks were fetched through the CLI fallback), read the advisory from GHSA or OSV with `WebFetch` instead; if fixed versions or withdrawal status still cannot be established, classify the finding as `NEEDS_HUMAN`. Keep the advisory mechanism, CWEs, fixed and unaffected versions, withdrawal status, and package metadata. If an advisory is withdrawn, classify that finding as `NOT_VULNERABLE` and record the stated withdrawal reason.
 
-## 3. Determine whether the package ships at runtime
+## 3. Verify source identity and runtime scope
+
+Before using source or build files to justify `NOT_VULNERABLE` or proposed SAFE, verify that the checkout belongs to the selected SonarQube project and matches the revision analyzed for the selected branch or PR. Compare the analyzed commit with the inspected checkout commit, and check for relevant uncommitted source, manifest, lockfile or configuration changes. A matching branch name alone does not prove a matching analyzed commit.
+
+Use available project configuration, analysis or PR revision metadata, and checkout revision and working-tree evidence from the agent or connected tools. Do not require a CLI or Git shell for hosted MCP-only reporting. If project or revision identity is unknown or mismatched, or relevant files are dirty, use `NEEDS_HUMAN` for conclusions that depend on those files. If relevant working-tree state is unavailable, treat source verification as unknown and use `NEEDS_HUMAN`. Continue the report and state the verification gap; an absent search match cannot justify SAFE. An authoritative withdrawn advisory can still justify `NOT_VULNERABLE` without local source evidence.
 
 Inspect the manifest, lockfile, and relevant build or bundle configuration for every resolved package group. Distinguish runtime dependencies from development, test, annotation-processing, build-only, or bundle-excluded dependencies.
 
@@ -71,7 +75,7 @@ Start from the advisory details returned by `mcp__sonarqube__check_dependency`. 
 
 ## 5. Verify reachability
 
-When the CLI is available, discover declarations with `sonar context navigation search-signatures`, then inspect callers with `trace-callers`. Use `search-bodies` for dynamic JavaScript or TypeScript call patterns. Without the CLI, inspect the checkout with native `Read`, `Grep` and `Glob` tools, using the advisory's exact API and configuration signals. Do not install the CLI to complete an MCP-only triage. If source files or sufficient navigation evidence are unavailable, complete the report with `NEEDS_HUMAN` for findings whose reachability is uncertain. Search configuration and build files only when the mechanism requires them.
+The Step 3 source-identity check applies to both semantic navigation and native file searches. When the CLI is available, discover declarations with `sonar context navigation search-signatures`, then inspect callers with `trace-callers`. Use `search-bodies` for dynamic JavaScript or TypeScript call patterns. Without the CLI, inspect the checkout with native `Read`, `Grep` and `Glob` tools, using the advisory's exact API and configuration signals. Do not install the CLI to complete an MCP-only triage. If source files or sufficient navigation evidence are unavailable, complete the report with `NEEDS_HUMAN` for findings whose reachability is uncertain. Search configuration and build files only when the mechanism requires them.
 
 A search without matches does not prove absence. If any search reports `timed_out_files`, or runtime code that could reach the package is in an unsupported language, the search is incomplete and the verdict is `NEEDS_HUMAN`.
 
@@ -120,5 +124,6 @@ This fresh local scan is a separate CLI capability. It is not required for an MC
 
 - Every in-scope `OPEN` or `CONFIRM` vulnerability finding has one verdict and evidence.
 - No `NOT_VULNERABLE` verdict relies on package version alone, an incomplete source search, or missing call sites for a runtime transitive dependency.
+- Every source-based `NOT_VULNERABLE` or proposed SAFE verdict has matching project and analyzed-commit evidence, with no relevant uncommitted changes. Unknown or mismatched identity is reported as `NEEDS_HUMAN`.
 - UI writeups are concise, self-contained, and not automatically submitted.
 - Fixes, if authorized, use one branch, one commit per package, and one pull request.
