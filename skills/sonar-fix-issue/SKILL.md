@@ -2,7 +2,7 @@
 name: sonar-fix-issue
 description: Fix a specific SonarQube issue in code by rule key and location
 argument-hint: "[rule-key] [file-path:line]"
-allowed-tools: Read, Edit, Bash(sonar:*)
+allowed-tools: Read, Edit, Bash(sonar:*), mcp__sonarqube__show_rule
 ---
 
 # SonarQube — Fix Issue
@@ -16,6 +16,14 @@ sonar-fix-issue java:S1481 src/main/java/MyClass.java:42
 sonar-fix-issue python:S2077 src/auth/login.py
 sonar-fix-issue Remove unused variable in MyClass.java
 ```
+
+## Connection
+
+Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
+
+If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. A configured connection with missing tools needs a connection-status or tool-permission check. Check a container runtime only when the actual configuration uses one. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
+
+For CLI API requests, percent-encode each query value separately and safely quote the complete URL. Do not interpolate unchecked input into shell text. Preserve the selected project and branch or PR context.
 
 ## Instructions
 
@@ -33,7 +41,7 @@ If neither a rule key nor a file path can be determined, ask: *"Which rule and f
 Call `mcp__sonarqube__show_rule` with the rule key to retrieve the full rule description,
 rationale, and remediation guidance before touching any code. **Do not add extra parameters** (such as `projectKey`) unless the tool schema requires them — after integration, rule lookup usually needs only the rule key.
 
-If the MCP tool is unavailable, fall back to `sonar api get "/api/rules/show?key=<rule-key>"`. If `sonar` is also unavailable or unauthenticated, rely on built-in knowledge of SonarQube rules.
+If the MCP tool is unavailable, fall back to `sonar api get "/api/rules/show?key=<rule-key>"`. If neither backend is available, offer MCP setup through `sonar-integrate` and wait before applying a rule-specific fix. Do not substitute remembered rule details for the requested lookup. Rule lookup itself is not project-scoped; do not ask for a project key unless another operation requires it. For a project-scoped operation, resolve explicit input first, then `sonar.projectKey` in `sonar-project.properties`, then ask.
 
 ### Step 3: Read the file
 

@@ -2,12 +2,18 @@
 name: sonar-triage-dependency-risks
 description: Triage SonarQube SCA dependency risks by CVE reachability, prepare safe UI writeups, and optionally bundle confirmed package fixes.
 argument-hint: "[project-key?] [--branch name] [--pr id] [--fix]"
-allowed-tools: Read, Grep, Glob, Bash(sonar:*), WebFetch, WebSearch, Agent, AskUserQuestion, Skill, mcp__sonarqube__check_dependency
+allowed-tools: Read, Grep, Glob, Bash(sonar:*), WebFetch, WebSearch, Agent, AskUserQuestion, Skill, mcp__sonarqube__search_dependency_risks, mcp__sonarqube__check_dependency
 ---
 
 # Dependency Risk Triage
 
 Use this skill to determine whether SonarQube SCA findings are reachable in the current codebase. A vulnerable package version alone is never a verdict.
+
+## Connection
+
+Prefer the available SonarQube MCP tool for each operation. Hosted MCP works independently of the CLI and Docker; do not probe either before an MCP call. Use the authenticated `sonar` CLI in a local shell when the required tool is unavailable or requested detail needs the CLI. Check `sonar auth status` only for that CLI path.
+
+If neither backend is available, offer MCP setup through `sonar-integrate`, including hosted MCP setup without installing the CLI. Ask before changing the connection. If setup is declined, stop. A configured connection with missing tools needs a connection-status or tool-permission check. Check a container runtime only when the actual configuration uses one. Report call errors precisely; do not treat permission, authentication or project errors as empty results.
 
 ## Guardrails
 
@@ -18,7 +24,7 @@ Use this skill to determine whether SonarQube SCA findings are reachable in the 
 - Treat reflection, generated code, framework wiring, plugin loading, configuration-driven execution, and uncertain advisory details as `NEEDS_HUMAN` unless a focused subagent investigation produces decisive evidence.
 - Never automatically mark a SonarQube finding SAFE. Prepare a paste-ready SAFE writeup for the user to apply in the UI.
 - Never change the default branch. Never push or create a pull request without explicit user confirmation.
-- Use semantic navigation for source code searches. Use shell commands only for repository, package-manager, and SonarQube operations.
+- Prefer semantic navigation for source code searches when the CLI is available. Without it, use the agent's native file-read and search tools. Incomplete reachability evidence requires `NEEDS_HUMAN`. Use shell commands only for repository, package-manager, and SonarQube operations.
 
 ## 1. Determine scope and mode
 
@@ -26,11 +32,21 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
-State the selected project, its bound directory, branch, scope, and mode before fetching findings.
+Resolve the project key from explicit input, then `sonar.projectKey` in `sonar-project.properties`, then ask and wait. A missing key alone does not require setup. Do not rely on a default project. Reject simultaneous `--branch` and `--pr`; preserve the chosen context. State the selected project, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 
 ## 2. Fetch and normalize findings
 
-Invoke the sonar-dependency-risks skill with the project key, `--branch`, and `--pr` arguments the user supplied. That skill resolves the project, calls the MCP tool or its CLI fallback, and handles setup errors. If it reports that risks cannot be fetched, stop and relay its message. Work from the raw results it retrieved, not its severity-grouped table.
+**MCP:** Call `mcp__sonarqube__search_dependency_risks` with the resolved `projectKey`, `pageIndex: 1` and `pageSize: 50`. Include `branch` or `pullRequest` when requested, never both. Follow the exposed schema. Continue pages in returned order until a page contains fewer than 50 risks, or returned paging metadata confirms completion. Report any cap or partial result.
+
+**CLI fallback:** If that tool is unavailable, use an authenticated CLI in a local shell. Check `sonar api get --help` for the installed syntax, then fetch stored results:
+
+```bash
+sonar api get "/api/v2/sca/issues-releases?projectKey=<project-key>[&branchKey=<name>][&pullRequestKey=<id>]&pageIndex=1&pageSize=50"
+```
+
+Use `branchKey` or `pullRequestKey`, never both. Read `issuesReleases` and follow `page.total` with `pageIndex` until all results are collected. Stored risks require Advanced Security. Report authentication, project-access or entitlement errors; never treat them as zero risks. If neither backend is available, offer hosted MCP setup through `sonar-integrate`. Do not require another installed skill to fetch findings. Work from raw results, not a severity-grouped table.
+
+For CLI URLs, percent-encode each query value separately; keep parameter separators intact. Use the shell tool's argument-array support or quote the complete URL safely. Do not interpolate unchecked shell text.
 
 Keep only risks whose `type` is `VULNERABILITY` and whose `status` is `OPEN` or `CONFIRM`. Never triage `MALWARE` risks by reachability, because malicious packages can execute at install time; list them first in the report as requiring immediate removal. License risks (`PROHIBITED_LICENSE`) have no reachability to assess; mention their count and leave them out. For each in-scope result, retain its key, CVE or vulnerability ID, severity, status, package name, version, package manager, direct or transitive status, and original result index. Group results by package and package manager.
 
@@ -55,7 +71,7 @@ Start from the advisory details returned by `mcp__sonarqube__check_dependency`. 
 
 ## 5. Verify reachability
 
-For supported languages, discover declarations with `sonar context navigation search-signatures`, then inspect callers with `trace-callers`. Use `search-bodies` for dynamic JavaScript or TypeScript call patterns. Search configuration and build files only when the mechanism requires them.
+When the CLI is available, discover declarations with `sonar context navigation search-signatures`, then inspect callers with `trace-callers`. Use `search-bodies` for dynamic JavaScript or TypeScript call patterns. Without the CLI, inspect the checkout with native `Read`, `Grep` and `Glob` tools, using the advisory's exact API and configuration signals. Do not install the CLI to complete an MCP-only triage. If source files or sufficient navigation evidence are unavailable, complete the report with `NEEDS_HUMAN` for findings whose reachability is uncertain. Search configuration and build files only when the mechanism requires them.
 
 A search without matches does not prove absence. If any search reports `timed_out_files`, or runtime code that could reach the package is in an unsupported language, the search is incomplete and the verdict is `NEEDS_HUMAN`.
 
@@ -97,6 +113,8 @@ Enter this section only in triage-and-fix mode and after the user explicitly con
 Create a feature branch from the branch or pull-request head that was triaged. Use the current default branch only when no `--branch` or `--pr` was given. Before applying upgrades, confirm that the reported package version is present on that base. Apply direct dependency upgrades to a fixed version. For transitive dependencies, propose a pin only when it is high or blocker severity and has limited parent fan-out. For lower-severity, high-fan-out, or deeply integrated transitive dependencies, retain the `VULNERABLE` verdict and add a separate manual-remediation note with a suggested pin. Do not change a reachability verdict because its remediation needs human approval.
 
 Regenerate affected lockfiles and run the repository’s relevant validation. Run `sonar analyze dependency-risks` from the directory bound to the SonarQube project (the repository root for single-binding repositories) to check the remediated dependency graph. Create one commit per package, with all CVEs resolved by that package in its commit message or body. Bundle all confirmed package commits into one pull request. Before publication, scan changed files for secrets and run the available SonarQube analysis. Ask for confirmation immediately before `git push` and again immediately before creating the pull request.
+
+This fresh local scan is a separate CLI capability. It is not required for an MCP-only report without remediation. Stored MCP findings do not validate uncommitted dependency upgrades.
 
 ## Completion checklist
 
