@@ -21,8 +21,11 @@ sonar-list-projects my-project              # search by name or key
 Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
 Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
 Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
-If neither backend is available, offer `sonar-integrate` for hosted MCP setup or diagnostics.
-Ask before changing the connection. Stop if declined. Retry after setup.
+If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
+or run `sonar auth status` if the CLI is installed.
+Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
+MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
+Stop if declined. Retry the request after setup.
 
 ## Instructions
 

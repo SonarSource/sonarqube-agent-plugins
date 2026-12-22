@@ -28,15 +28,24 @@ sonar-list-issues my-project --new-code                    # only on new code
 Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
 Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
 Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
-If neither backend is available, offer `sonar-integrate` for hosted MCP setup or diagnostics.
-Ask before changing the connection. Stop if declined. Retry after setup.
+If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
+or run `sonar auth status` if the CLI is installed.
+Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
+MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
+Stop if declined. Retry the request after setup.
 
 ## Instructions
 
 ### Step 1: Identify the target
 
-A full file key already identifies the project. Use it directly. If it conflicts with an explicit project, ask which to use.
-For a relative file path, build `<project-key>:<project-relative-path>` after resolving the project.
+A full file key already identifies the project when returned by SonarQube or explicitly identified as such.
+For other input, recognize a full key only by the exact resolved project key followed by `:`.
+Project keys can contain colons. Never split on the first colon. If the project conflicts or a colon could
+belong to either the path or the key, ask for clarification before querying.
+
+Normalize only the path portion: remove leading `./` segments and reject empty paths, absolute paths
+(including Windows drive and UNC paths) and any `..` segment. For a specific project-relative file, prepend the resolved
+project key and `:` once. Never prefix a full key again.
 
 Use an explicit project key first. Otherwise, check the applicable `.sonar-config.json` mapping or
 `sonar.projectKey` in `sonar-project.properties`. Use discovery on the selected backend when it identifies one matching project.
