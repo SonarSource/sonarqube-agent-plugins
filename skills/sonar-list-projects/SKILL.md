@@ -18,9 +18,11 @@ sonar-list-projects my-project              # search by name or key
 
 ## Connection
 
-Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
-Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
-Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
+
 If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
 or run `sonar auth status` if the CLI is installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
@@ -41,9 +43,7 @@ Before using the CLI with `--query`, validate it matches `^[a-zA-Z0-9_\-\. ]+$`.
 
 **MCP:** Call `mcp__sonarqube__search_my_sonarqube_projects`. Pass the optional search term as `q` if the exposed schema supports it. No project key or default project is needed. Follow returned pagination, or state the returned page and offer to continue. If the tool cannot express a requested search, use the CLI or filter the complete retrieved project list; never claim a partial search is complete.
 
-**CLI fallback:** If the tool is unavailable, run `sonar list projects`.
-
-Build and run the command using a shell command:
+**CLI:**
 
 ```bash
 sonar list projects [--query <search-term>]

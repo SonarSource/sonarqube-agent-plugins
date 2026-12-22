@@ -23,9 +23,11 @@ sonar-dependency-risks my-project --pr 42
 
 ## Connection
 
-Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
-Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
-Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
+
 If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
 or run `sonar auth status` if the CLI is installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
@@ -55,7 +57,9 @@ Preserve the selected branch or PR across pages and fallbacks. If neither backen
 
 ### Step 3: Fetch stored risks
 
-Stored risks require SonarQube Advanced Security. Call `mcp__sonarqube__search_dependency_risks` with the resolved `projectKey` using the exposed tool schema.
+Stored risks require SonarQube Advanced Security.
+
+**MCP:** Call `mcp__sonarqube__search_dependency_risks` with the resolved `projectKey` using the exposed tool schema.
 
 ```json
 {
@@ -70,7 +74,7 @@ For `--pr`, replace `branch` with `pullRequest` and use the SonarQube pull reque
 
 If a page returns 50 results, request the next page with `pageIndex` incremented. Stop when a page contains fewer than 50 results, and combine all pages in the order they were returned.
 
-**CLI fallback for stored results:** If the MCP tool is unavailable and the authenticated CLI is available in a local shell, use the API command below. Check `sonar api get --help` for the installed syntax. Use the project key resolved in Step 1.
+**CLI for stored results:** Check `sonar api get --help` for the installed syntax. Use the project key resolved in Step 1.
 
 The same command works on SonarQube Server and SonarQube Cloud — `sonar api` routes the V2 path to the right host:
 

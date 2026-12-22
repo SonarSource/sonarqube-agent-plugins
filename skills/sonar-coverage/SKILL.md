@@ -20,9 +20,11 @@ sonar-coverage my-project --file src/auth/login.py  # line-by-line detail for on
 
 ## Connection
 
-Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
-Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
-Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
+
 If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
 or run `sonar auth status` if the CLI is installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
@@ -62,7 +64,7 @@ Preserve the selected PR across pages and fallbacks. If neither backend supports
 
 #### Flow A — File list (default, no `--file`)
 
-Call `mcp__sonarqube__search_files_by_coverage`. Pass the resolved `projectKey` using the exposed tool schema.
+**MCP:** Call `mcp__sonarqube__search_files_by_coverage`. Pass the resolved `projectKey` using the exposed tool schema.
 
 ```json
 {
@@ -94,7 +96,7 @@ If no files are returned (all files exceed the threshold), say: *"All files meet
 Then offer to drill in:
 *"Ask me to inspect any of these files for uncovered lines, or invoke the sonar-coverage skill with `--file <file-key>`."*
 
-**If `mcp__sonarqube__search_files_by_coverage` is unavailable, fall back to `sonar api`.** Use the project key resolved in Step 1.
+**CLI:** Use the project key resolved in Step 1.
 
 ```bash
 sonar api get "/api/measures/component_tree?component=<project-key>&metricKeys=coverage,line_coverage,branch_coverage&qualifiers=FIL&strategy=leaves&s=metric&metricSort=coverage&asc=true[&pullRequest=<id>]"
@@ -104,7 +106,7 @@ Use `metricKeys`. Read `coverage` from each component's `measures` array. Follow
 
 #### Flow B — Line detail (`--file <key>` given, or user asks to inspect a file)
 
-Call `mcp__sonarqube__get_file_coverage_details`:
+**MCP:** Call `mcp__sonarqube__get_file_coverage_details`:
 
 ```json
 {
@@ -134,7 +136,7 @@ Lines with no test coverage: 14, 15, 23, 45–52, 67
 
 If the file is fully covered, say: *"All lines in this file are covered."*
 
-**If `mcp__sonarqube__get_file_coverage_details` is unavailable, fall back to `sonar api`:**
+**CLI:**
 
 ```bash
 sonar api get "/api/sources/lines?key=<file-key>[&pullRequest=<id>]"

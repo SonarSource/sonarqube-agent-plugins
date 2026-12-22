@@ -19,9 +19,11 @@ sonar-fix-issue Remove unused variable in MyClass.java
 
 ## Connection
 
-Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
-Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
-Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
+
 If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
 or run `sonar auth status` if the CLI is installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
@@ -43,8 +45,11 @@ If neither a rule key nor a file path can be determined, ask: *"Which rule and f
 
 ### Step 2: Look up the rule (if a key was given)
 
-Call `mcp__sonarqube__show_rule` with the rule key alone. Rule lookup is independent of the project.
-If the tool is missing, use `sonar api get "/api/rules/show?key=<rule-key>"`.
+Rule lookup is independent of the project. Use the rule key alone.
+
+- **MCP:** Call `mcp__sonarqube__show_rule`.
+- **CLI:** Run `sonar api get "/api/rules/show?key=<rule-key>"`.
+
 Read the description, rationale and remediation guidance before editing. If lookup fails, stop rather than guessing the rule.
 
 ### Step 3: Read the file

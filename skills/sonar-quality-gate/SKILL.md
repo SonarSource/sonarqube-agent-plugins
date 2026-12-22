@@ -20,9 +20,11 @@ sonar-quality-gate my-project --pr 42
 
 ## Connection
 
-Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
-Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
-Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
+
 If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
 or run `sonar auth status` if the CLI is installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
@@ -55,12 +57,12 @@ Preserve the selected branch or PR across pages and fallbacks. If neither backen
 
 ### Step 3: Fetch the quality gate
 
-Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the Step 1 identifier (`projectKey`, `projectId` or `analysisId`) and the selected
-`branch` or `pullRequest`. If the tool is missing or cannot query that context, use the CLI only if it can preserve the exact target.
+**MCP:** Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the Step 1 identifier (`projectKey`, `projectId` or `analysisId`) and the selected
+`branch` or `pullRequest`.
 
-Only `sonar quality-gate status` provides worst-offender breakdowns. For an explicit offender request, use that command
-for both the gate and the breakdown in one call when it supports that target. If it cannot run or lacks breakdowns, report the available gate
-(using MCP when available), explain that offender details are unavailable and stop.
+**CLI:** Use `sonar quality-gate status` when it can query the same target. For requested worst offenders,
+prefer this command because it returns the gate and breakdowns together. If breakdowns are unavailable,
+report the gate using MCP when possible, explain the limitation and stop.
 
 Before interpolating a command, validate project keys against `^[a-zA-Z0-9_\-\.:]+$`, branch names against `^[a-zA-Z0-9_\-\./]+$`, and pull request IDs as digits only. Reject invalid values rather than altering them.
 
@@ -203,9 +205,11 @@ when supported. Use `--top <n>` to limit entries per breakdown.
 
 ### Step 6: Deeper metrics (`get_component_measures`)
 
-To investigate **beyond** the gate (e.g. overall coverage, line coverage, bug counts, detailed ratings), call **`mcp__sonarqube__get_component_measures`** with the same branch/PR context if applicable, and pass `metricKeys` for the measures you need. Resolve a key only if required by the measures tool for the same target (you can start from the `metricKey` values that failed or from the [SonarQube metric keys](https://docs.sonarsource.com/) documentation).
+To investigate **beyond** the gate (e.g. overall coverage, line coverage, bug counts, detailed ratings), use the same target.
 
-**If the tool is unavailable, fall back to `sonar api`** after resolving a project key for the same target. Skip this fallback if it cannot preserve the requested analysis:
+**MCP:** Call **`mcp__sonarqube__get_component_measures`** with the same branch/PR context if applicable, and pass `metricKeys` for the measures you need. Resolve a key only if required by the measures tool for the same target (you can start from the `metricKey` values that failed or from the [SonarQube metric keys](https://docs.sonarsource.com/) documentation).
+
+**CLI:** Use `sonar api` after resolving a project key for the same target. Skip this call if it cannot preserve the requested analysis:
 
 ```bash
 sonar api get "/api/measures/component?component=<project-key>&metricKeys=<comma-separated-keys>[&branch=<name>][&pullRequest=<id>]"

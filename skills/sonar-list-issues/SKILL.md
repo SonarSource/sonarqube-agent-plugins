@@ -7,7 +7,7 @@ allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__search_sonar_issues_in
 
 # SonarQube — List Issues
 
-Search and filter issues through MCP, with an authenticated CLI fallback.
+Search and filter issues through MCP or the CLI.
 
 ## Usage
 
@@ -25,9 +25,11 @@ sonar-list-issues my-project --new-code                    # only on new code
 
 ## Connection
 
-Use the exposed SonarQube MCP tool without checking the CLI. Never probe container runtimes.
-Use the authenticated `sonar` CLI only if the tool is missing or cannot express the request.
-Check `sonar auth status` only for CLI calls. Report access and authentication errors instead of empty results.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
+
 If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
 or run `sonar auth status` if the CLI is installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
@@ -71,7 +73,7 @@ Preserve the selected branch or PR across pages and fallbacks. If neither backen
 
 > `sonar list issues` does **not** support filtering by issue type, rule, or tag, nor `--component` or `--resolved` flags. Only the options above (plus `--format`, `--page`, and `--page-size`) exist. For additional filtering, inspect the exposed schema of `mcp__sonarqube__search_sonar_issues_in_projects` and use only the parameters it supports.
 
-### Step 3: Validate CLI arguments only on fallback
+### Step 3: Validate arguments for CLI calls
 
 Before building the command, validate each user-supplied value against the following rules. If any value fails validation, stop and tell the user what was rejected and why — do not run the command. Validate any project key passed with `-p` against the project-key pattern before running the CLI.
 
@@ -89,11 +91,13 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
 
 ### Step 4: Fetch issues
 
+For a local CLI query, go directly to item 4. For MCP, start at item 1.
+
 1. **Map filters.** Inspect the schema of `mcp__sonarqube__search_sonar_issues_in_projects`.
    Map `--severities` to `severities`, `--statuses` to `issueStatuses`, `--branch` to `branch`,
    `--pr` to `pullRequest` and `--new-code` to `inNewCodePeriod: true`.
    Standard Experience values such as MINOR, MAJOR and CRITICAL may not match MQR severities.
-   If a filter cannot be represented faithfully, go to the fallback without issuing a broader query.
+   If a filter cannot be represented faithfully, go to item 4 without issuing a broader query.
 2. **Resolve the component.** For one project, use `projectKeys: [<project-key>]` unless a full key in `files` already scopes the query.
    - For a specific file, pass its full component key in `files`. With `--new-code`, when the schema requires
      exactly one entry across `projectKeys` and `files`, send only the file key in `files`.
@@ -102,7 +106,7 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
      If uniqueness is uncertain, ask for the full path.
 3. **Page through results.** Follow the returned paging metadata. Report any cap or incomplete page.
    Never infer uniqueness from a partial list. Format matching results using Step 5.
-4. **Fall back to the CLI** if the tool is missing or cannot express the request. Preserve every filter.
+4. **CLI query.** Preserve every filter.
    If no backend supports the full request, explain the limitation and ask before changing it.
    The CLI targets one project. Pass a known key with `-p` or let the CLI discover the current project.
    Never substitute a local project for a cross-project search. Convert a full file key to the matching
