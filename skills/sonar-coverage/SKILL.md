@@ -20,9 +20,13 @@ sonar-coverage my-project --file src/auth/login.py  # line-by-line detail for on
 
 ## Connection
 
-Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup).
-For API calls, follow the shared [CLI request policy](../../references/data-skills.md#cli-requests).
-Follow the shared [analysis-context policy](../../references/data-skills.md#analysis-context).
+Prefer an exposed MCP tool that can express the requested operation and detail. Hosted MCP works independently of the CLI and Docker. Do not probe either before an MCP call, and do not probe container runtimes from these skills. Use an installed, authenticated CLI only when the required MCP tool is unavailable or cannot express requested detail. Do not switch merely because the CLI seems simpler. Check CLI authentication only for a CLI operation. Report access, authentication and tool errors rather than empty results.
+
+If neither backend can serve the request, offer the plugin's `sonar-integrate` skill, including hosted MCP setup without the CLI. Explain that setup can install or upgrade the CLI and write persistent MCP and hook configuration for this agent. Obtain explicit consent before invoking it, including for diagnostics. Stop if setup is declined. After setup, confirm the required tool is available before retrying. Keep diagnosis read-only and inside this skill: inspect exposed MCP tools, or run `sonar auth status` if the CLI is installed.
+
+Percent-encode each URL query value separately, keeping parameter separators intact. Safely quote the complete URL as one shell argument. Never interpolate unchecked input into shell text. Preserve accepted values rather than changing them. Apply the task's CLI argument validation and only use commands and parameters supported by the installed CLI.
+
+Preserve the requested project, branch or PR across operations, pages and fallbacks. Do not send branch and PR together. If the MCP tool cannot express the requested context, use the authenticated CLI only if it can preserve that context. If neither path supports it, report the limitation and stop the affected operation. Never substitute the default branch or local project.
 
 ## Instructions
 
@@ -37,7 +41,7 @@ Normalize only the path portion: remove leading `./` segments and reject empty p
 (including Windows drive and UNC paths) and any `..` segment. For a relative path, prepend the resolved
 project key and `:` once. Never prefix a full key again.
 
-For project-scoped requests, follow the shared [project-key policy](../../references/data-skills.md#project-keys).
+For an operation that needs a project key, use explicit input first, then `sonar.projectKey` in the applicable repository's `sonar-project.properties`. If neither provides a key, ask for it and wait. Do not rely on an MCP default project, CLI auto-discovery, another configuration file or a guessed project. A missing key alone requires a key question, not setup. Pass the resolved key whenever the operation's exposed schema accepts it, even if optional.
 
 ### Step 2: Parse optional flags from the user-provided arguments
 

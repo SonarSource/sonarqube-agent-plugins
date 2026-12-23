@@ -11,7 +11,11 @@ Use this skill to determine whether SonarQube SCA findings are reachable in the 
 
 ## Connection
 
-Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup) and [analysis-context policy](../../references/data-skills.md#analysis-context).
+Prefer an exposed MCP tool that can express the requested operation and detail. Hosted MCP works independently of the CLI and Docker. Do not probe either before an MCP call, and do not probe container runtimes from these skills. Use an installed, authenticated CLI only when the required MCP tool is unavailable or cannot express requested detail. Do not switch merely because the CLI seems simpler. Check CLI authentication only for a CLI operation. Report access, authentication and tool errors rather than empty results.
+
+If neither backend can serve the request, offer the plugin's `sonar-integrate` skill, including hosted MCP setup without the CLI. Explain that setup can install or upgrade the CLI and write persistent MCP and hook configuration for this agent. Obtain explicit consent before invoking it, including for diagnostics. Stop if setup is declined. After setup, confirm the required tool is available before retrying. Keep diagnosis read-only and inside this skill: inspect exposed MCP tools, or run `sonar auth status` if the CLI is installed.
+
+Preserve the requested project, branch or PR across operations, pages and fallbacks. Do not send branch and PR together. If the MCP tool cannot express the requested context, use the authenticated CLI only if it can preserve that context. If neither path supports it, report the limitation and stop the affected operation. Never substitute the default branch or local project.
 
 ## Guardrails
 
@@ -30,7 +34,7 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
-Pass any explicit project key to `sonar-dependency-risks`. Otherwise let that skill apply the shared project-key policy.
+Resolve the project key from explicit input first, then `sonar.projectKey` in `sonar-project.properties`. If neither provides a key, ask for it and wait. Do not rely on an MCP default project. Pass the resolved key to `sonar-dependency-risks`.
 Reject simultaneous `--branch` and `--pr`.
 State the project if known, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 

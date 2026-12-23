@@ -20,17 +20,19 @@ sonar-quality-gate my-project --pr 42
 
 ## Connection
 
-Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup).
-For API calls, follow the shared [CLI request policy](../../references/data-skills.md#cli-requests).
-Follow the shared [analysis-context policy](../../references/data-skills.md#analysis-context).
+Prefer an exposed MCP tool that can express the requested operation and detail. Hosted MCP works independently of the CLI and Docker. Do not probe either before an MCP call, and do not probe container runtimes from these skills. Use an installed, authenticated CLI only when the required MCP tool is unavailable or cannot express requested detail. Do not switch merely because the CLI seems simpler. Check CLI authentication only for a CLI operation. Report access, authentication and tool errors rather than empty results.
+
+If neither backend can serve the request, offer the plugin's `sonar-integrate` skill, including hosted MCP setup without the CLI. Explain that setup can install or upgrade the CLI and write persistent MCP and hook configuration for this agent. Obtain explicit consent before invoking it, including for diagnostics. Stop if setup is declined. After setup, confirm the required tool is available before retrying. Keep diagnosis read-only and inside this skill: inspect exposed MCP tools, or run `sonar auth status` if the CLI is installed.
+
+Percent-encode each URL query value separately, keeping parameter separators intact. Safely quote the complete URL as one shell argument. Never interpolate unchecked input into shell text. Preserve accepted values rather than changing them. Apply the task's CLI argument validation and only use commands and parameters supported by the installed CLI.
+
+Preserve the requested project, branch or PR across operations, pages and fallbacks. Do not send branch and PR together. If the MCP tool cannot express the requested context, use the authenticated CLI only if it can preserve that context. If neither path supports it, report the limitation and stop the affected operation. Never substitute the default branch or local project.
 
 ## Instructions
 
 ### Step 1: Identify the target
 
-Follow the shared [project-key policy](../../references/data-skills.md#project-keys) for project-key operations.
-
-**Identifier exceptions for gate status:** An `analysisId` alone can identify a historical analysis when the lookup supports it; do not force a project key for that lookup. Never substitute the latest analysis. A `projectId` alone can identify a project when supported. Do not combine `projectId` with branch or PR: first resolve and verify the `projectKey` for that same project, then use the key with the requested context. If the mapping cannot be verified, ask and wait. Do not infer an analyzed commit from a branch name. If identifiers conflict, ask which target to use.
+For an operation that needs a project key, use explicit input first, then `sonar.projectKey` in the applicable repository's `sonar-project.properties`. If neither provides a key, ask for it and wait. Do not rely on an MCP default project, CLI auto-discovery, another configuration file or a guessed project. A missing key alone requires a key question, not setup. Pass the resolved key whenever the operation's exposed schema accepts it, even if optional.
 
 ### Step 2: Parse optional filters from the user-provided arguments
 
@@ -43,11 +45,11 @@ Follow the shared [project-key policy](../../references/data-skills.md#project-k
 
 ### Step 3: Fetch the quality gate
 
-**MCP:** Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the supported Step 1 identifier: `analysisId` alone, `projectId` alone, or `projectKey` with the selected `branch` or `pullRequest`. Check context support before calling; use the shared fallback rule if the requested branch or PR is unsupported.
+**MCP:** Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the resolved `projectKey` and selected `branch` or `pullRequest`. Check context support before calling; use the Connection fallback rule if the requested branch or PR is unsupported.
 
 **Requested worst offenders:** Use the CLI for offender breakdowns; MCP supplies status and conditions. The CLI must support the same target. If that CLI detail is unavailable, report the gate status and conditions through MCP when possible, explain the missing breakdown and stop. Do not replace the requested breakdown with other MCP metrics or related-skill investigations.
 
-**CLI fallback for status:** Use `sonar quality-gate status` for a project-key target. An `analysisId`-only lookup can instead use `sonar api get "/api/qualitygates/project_status?analysisId=<analysis-id>"` when supported, reading `projectStatus`. Do not send a historical identifier to a command that only queries the latest gate.
+**CLI fallback for status:** Use `sonar quality-gate status` for the same project key and selected branch or PR when MCP cannot express that target.
 
 Before interpolating a command, validate project keys against `^[a-zA-Z0-9_\-\.:]+$`, branch names against `^[a-zA-Z0-9_\-\./]+$`, and pull request IDs as digits only. Reject invalid values rather than altering them.
 
@@ -192,11 +194,9 @@ when supported. Use `--top <n>` to limit entries per breakdown.
 
 To investigate **beyond** the gate (e.g. overall coverage, line coverage, bug counts, detailed ratings), use the same target.
 
-For a specified historical `analysisId`, check historical-context support before either backend call. `get_component_measures` does not accept `analysisId`, and the CLI `/api/measures/component` request below cannot select a historical analysis. Skip both for that request and report that historical measures are unavailable. Do not mix the historical gate with latest measures, even when the project and branch match. Use another operation only if its exposed schema demonstrably selects that exact historical analysis.
+**MCP:** For the selected target, call **`mcp__sonarqube__get_component_measures`** with the resolved project key, the same requested branch or PR and the desired `metricKeys`. If context is unsupported, follow the Connection fallback rule.
 
-**MCP:** For a supported current target, call **`mcp__sonarqube__get_component_measures`** with the resolved project key, the same requested branch or PR and the desired `metricKeys`. If context is unsupported, follow the shared fallback rule.
-
-**CLI:** For a supported current target, use the resolved project key and the same branch or PR:
+**CLI:** For the selected target, use the resolved project key and the same branch or PR:
 
 ```bash
 sonar api get "/api/measures/component?component=<project-key>&metricKeys=<comma-separated-keys>[&branch=<name>][&pullRequest=<id>]"

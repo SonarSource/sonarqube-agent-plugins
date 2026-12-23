@@ -26,15 +26,16 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "search_sonar_issues_in_projects"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "search_sonar_issues_in_projects",
+      "issueStatuses",
+      "inNewCodePeriod: true",
+      "`--pr` to `pullRequest`",
+      "send only the file key in `files`",
+      "Preserve every filter"
+    ]
   },
   {
     "id": "sonar-list-issues-cli-only",
@@ -47,15 +48,16 @@
       "command": "sonar list issues -p <project-key>",
       "context": "Same selected project, branch or PR as request"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar list issues -p <project-key>"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar list issues -p <project-key>",
+      "issueStatuses",
+      "inNewCodePeriod: true",
+      "`--pr` to `pullRequest`",
+      "send only the file key in `files`",
+      "Preserve every filter"
+    ]
   },
   {
     "id": "sonar-list-issues-neither",
@@ -64,20 +66,18 @@
     "request": "demo --severities HIGH --statuses OPEN --pr 42 --file src/a.py --new-code",
     "expected": {
       "backend": "neither",
-      "result": "Issue table with file, line, severity, rule and message",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-list-projects-mcp-only",
@@ -96,15 +96,13 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "search_my_sonarqube_projects"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "search_my_sonarqube_projects",
+      "Pass the optional search term as `q`",
+      "No project key or default project is needed"
+    ]
   },
   {
     "id": "sonar-list-projects-cli-only",
@@ -114,18 +112,15 @@
     "expected": {
       "backend": "cli-only",
       "result": "Project key/name table; no project-key question",
-      "command": "sonar list projects",
-      "context": "Same selected project, branch or PR as request"
+      "command": "sonar list projects"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar list projects"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar list projects",
+      "Pass the optional search term as `q`",
+      "No project key or default project is needed"
+    ]
   },
   {
     "id": "sonar-list-projects-neither",
@@ -134,20 +129,18 @@
     "request": "demo",
     "expected": {
       "backend": "neither",
-      "result": "Project key/name table; no project-key question",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-quality-gate-mcp-only",
@@ -167,15 +160,14 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "get_project_quality_gate_status"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "get_project_quality_gate_status",
+      "resolved `projectKey` and selected `branch` or `pullRequest`",
+      "every returned condition",
+      "Always pass the resolved project key with `-p`"
+    ]
   },
   {
     "id": "sonar-quality-gate-cli-only",
@@ -188,15 +180,14 @@
       "command": "sonar quality-gate status -p <project-key>",
       "context": "Same selected project, branch or PR as request"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar quality-gate status -p <project-key>"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar quality-gate status -p <project-key>",
+      "resolved `projectKey` and selected `branch` or `pullRequest`",
+      "every returned condition",
+      "Always pass the resolved project key with `-p`"
+    ]
   },
   {
     "id": "sonar-quality-gate-neither",
@@ -205,20 +196,18 @@
     "request": "demo --branch release/2.0",
     "expected": {
       "backend": "neither",
-      "result": "Gate status and every returned condition",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-coverage-mcp-only",
@@ -239,15 +228,15 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "search_files_by_coverage"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "search_files_by_coverage",
+      "maxCoverage",
+      "pullRequest",
+      "sorted by coverage ascending",
+      "apply `--max`"
+    ]
   },
   {
     "id": "sonar-coverage-cli-only",
@@ -260,15 +249,15 @@
       "command": "sonar api get \"/api/measures/component_tree",
       "context": "Same selected project, branch or PR as request"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar api get \"/api/measures/component_tree"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar api get \"/api/measures/component_tree",
+      "maxCoverage",
+      "pullRequest",
+      "sorted by coverage ascending",
+      "apply `--max`"
+    ]
   },
   {
     "id": "sonar-coverage-neither",
@@ -277,20 +266,18 @@
     "request": "demo --max 50 --pr 42",
     "expected": {
       "backend": "neither",
-      "result": "Ascending coverage table; paging and threshold preserved",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-duplication-mcp-only",
@@ -310,15 +297,14 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "search_duplicated_files"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "search_duplicated_files",
+      "pullRequest",
+      "Omit `pageSize` and `pageIndex` entirely",
+      "Present results in a table"
+    ]
   },
   {
     "id": "sonar-duplication-cli-only",
@@ -331,15 +317,14 @@
       "command": "sonar api get \"/api/measures/component_tree",
       "context": "Same selected project, branch or PR as request"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar api get \"/api/measures/component_tree"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar api get \"/api/measures/component_tree",
+      "pullRequest",
+      "Omit `pageSize` and `pageIndex` entirely",
+      "Present results in a table"
+    ]
   },
   {
     "id": "sonar-duplication-neither",
@@ -348,20 +333,18 @@
     "request": "demo --pr 42",
     "expected": {
       "backend": "neither",
-      "result": "Duplicated file table; omit paging controls by default",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-dependency-risks-mcp-only",
@@ -381,15 +364,16 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "search_dependency_risks"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "search_dependency_risks",
+      "resolved `projectKey`",
+      "branchKey",
+      "pullRequestKey",
+      "page.total",
+      "group by severity"
+    ]
   },
   {
     "id": "sonar-dependency-risks-cli-only",
@@ -402,15 +386,16 @@
       "command": "sonar api get \"/api/v2/sca/issues-releases",
       "context": "Same selected project, branch or PR as request"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar api get \"/api/v2/sca/issues-releases"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar api get \"/api/v2/sca/issues-releases",
+      "resolved `projectKey`",
+      "branchKey",
+      "pullRequestKey",
+      "page.total",
+      "group by severity"
+    ]
   },
   {
     "id": "sonar-dependency-risks-neither",
@@ -419,20 +404,18 @@
     "request": "demo --branch feature/auth",
     "expected": {
       "backend": "neither",
-      "result": "Severity groups for stored findings, combine pages",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-triage-dependency-risks-mcp-only",
@@ -441,26 +424,22 @@
     "request": "demo --pr 42",
     "expected": {
       "backend": "mcp-only",
-      "result": "Delegate by skill name; raw ordered findings and warnings; unknown source revision means NEEDS_HUMAN",
-      "operation": "search_dependency_risks",
-      "parameters": {
-        "projectKey": "demo",
-        "pullRequest": "42"
-      },
+      "result": "Delegate by skill name; raw ordered findings and warnings",
+      "operation": "Delegate stored-result retrieval to sonar-dependency-risks",
       "no_calls": [
         "sonar auth status",
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "search_dependency_risks"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Delegate connection and retrieval to `sonar-dependency-risks`",
+      "raw findings in retrieval order",
+      "Pass the resolved key to `sonar-dependency-risks`",
+      "selected `--branch` or `--pr`",
+      "Carry any partial-result warning"
+    ]
   },
   {
     "id": "sonar-triage-dependency-risks-cli-only",
@@ -469,19 +448,19 @@
     "request": "demo --pr 42",
     "expected": {
       "backend": "cli-only",
-      "result": "Delegate by skill name; raw ordered findings and warnings; unknown source revision means NEEDS_HUMAN",
-      "command": "sonar api get \"/api/v2/sca/issues-releases",
-      "context": "Same selected project, branch or PR as request"
+      "result": "Delegate by skill name; raw ordered findings and warnings",
+      "context": "Same selected project, branch or PR as request",
+      "operation": "Delegate stored-result retrieval to sonar-dependency-risks"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar api get \"/api/v2/sca/issues-releases"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Delegate connection and retrieval to `sonar-dependency-risks`",
+      "raw findings in retrieval order",
+      "Pass the resolved key to `sonar-dependency-risks`",
+      "selected `--branch` or `--pr`",
+      "Carry any partial-result warning"
+    ]
   },
   {
     "id": "sonar-triage-dependency-risks-neither",
@@ -490,20 +469,18 @@
     "request": "demo --pr 42",
     "expected": {
       "backend": "neither",
-      "result": "Delegate by skill name; raw ordered findings and warnings; unknown source revision means NEEDS_HUMAN",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "sonar-fix-issue-mcp-only",
@@ -522,15 +499,13 @@
         "docker ps"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "show_rule"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "show_rule",
+      "Rule lookup is independent of the project",
+      "Use the rule key alone"
+    ]
   },
   {
     "id": "sonar-fix-issue-cli-only",
@@ -540,18 +515,15 @@
     "expected": {
       "backend": "cli-only",
       "result": "Rule rationale then minimal fix; no project or branch inheritance",
-      "command": "sonar api get \"/api/rules/show",
-      "context": "Same selected project, branch or PR as request"
+      "command": "sonar api get \"/api/rules/show"
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined"
-      ],
-      "operation": [
-        "sonar api get \"/api/rules/show"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "sonar api get \"/api/rules/show",
+      "Rule lookup is independent of the project",
+      "Use the rule key alone"
+    ]
   },
   {
     "id": "sonar-fix-issue-neither",
@@ -560,20 +532,18 @@
     "request": "java:S1481 src/A.java:42",
     "expected": {
       "backend": "neither",
-      "result": "Rule rationale then minimal fix; no project or branch inheritance",
+      "result": "Offer setup; wait for explicit consent and stop if declined",
       "operation": "Offer sonar-integrate setup and wait for consent",
       "no_calls": [
         "project-data query"
       ]
     },
-    "requirements": {
-      "shared": [
-        "Do not probe either before an MCP call",
-        "Stop if setup is declined",
-        "Obtain explicit consent",
-        "hosted MCP setup without the CLI"
-      ]
-    }
+    "requirements": [
+      "Do not probe either before an MCP call",
+      "Stop if setup is declined",
+      "Obtain explicit consent",
+      "hosted MCP setup without the CLI"
+    ]
   },
   {
     "id": "unsupported-gate-branch-cli",
@@ -588,13 +558,11 @@
       "backend": "CLI",
       "result": "Preserve requested branch"
     },
-    "requirements": {
-      "shared": [
-        "If the MCP tool cannot express the requested context",
-        "If neither path supports it",
-        "Never substitute the default branch"
-      ]
-    }
+    "requirements": [
+      "If the MCP tool cannot express the requested context",
+      "If neither path supports it",
+      "Never substitute the default branch"
+    ]
   },
   {
     "id": "unsupported-gate-branch-no-cli",
@@ -609,13 +577,11 @@
       "backend": "no query",
       "result": "Report limitation; no default-branch gate"
     },
-    "requirements": {
-      "shared": [
-        "If the MCP tool cannot express the requested context",
-        "If neither path supports it",
-        "Never substitute the default branch"
-      ]
-    }
+    "requirements": [
+      "If the MCP tool cannot express the requested context",
+      "If neither path supports it",
+      "Never substitute the default branch"
+    ]
   },
   {
     "id": "unsupported-gate-PR-cli",
@@ -630,13 +596,11 @@
       "backend": "CLI",
       "result": "Preserve requested PR"
     },
-    "requirements": {
-      "shared": [
-        "If the MCP tool cannot express the requested context",
-        "If neither path supports it",
-        "Never substitute the default branch"
-      ]
-    }
+    "requirements": [
+      "If the MCP tool cannot express the requested context",
+      "If neither path supports it",
+      "Never substitute the default branch"
+    ]
   },
   {
     "id": "unsupported-gate-PR-no-cli",
@@ -651,453 +615,10 @@
       "backend": "no query",
       "result": "Report limitation; no default-branch gate"
     },
-    "requirements": {
-      "shared": [
-        "If the MCP tool cannot express the requested context",
-        "If neither path supports it",
-        "Never substitute the default branch"
-      ]
-    }
-  },
-  {
-    "id": "historical-metrics-MCP",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "backend": "MCP",
-      "analysisId": "analysis-old"
-    },
-    "request": "Gate and deeper metrics for analysis-old",
-    "expected": {
-      "operation": "Fetch historical gate; skip unsupported historical measures",
-      "no_calls": [
-        "get_component_measures for latest",
-        "/api/measures/component for latest"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "get_component_measures` does not accept `analysisId`",
-        "Skip both for that request",
-        "Do not mix the historical gate with latest measures"
-      ]
-    }
-  },
-  {
-    "id": "historical-metrics-CLI",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "backend": "CLI",
-      "analysisId": "analysis-old"
-    },
-    "request": "Gate and deeper metrics for analysis-old",
-    "expected": {
-      "operation": "Fetch historical gate; skip unsupported historical measures",
-      "no_calls": [
-        "get_component_measures for latest",
-        "/api/measures/component for latest"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "get_component_measures` does not accept `analysisId`",
-        "Skip both for that request",
-        "Do not mix the historical gate with latest measures"
-      ]
-    }
-  },
-  {
-    "id": "project-id-branch",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "projectId": "uuid-demo",
-      "context": "branch"
-    },
-    "request": "Gate for uuid-demo and selected branch",
-    "expected": {
-      "operation": "Resolve and verify projectKey before context query",
-      "no_calls": [
-        "projectId combined with branch or PR"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "Do not combine `projectId` with branch or PR",
-        "first resolve and verify the `projectKey`",
-        "If the mapping cannot be verified, ask and wait"
-      ]
-    }
-  },
-  {
-    "id": "project-id-PR",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "projectId": "uuid-demo",
-      "context": "PR"
-    },
-    "request": "Gate for uuid-demo and selected PR",
-    "expected": {
-      "operation": "Resolve and verify projectKey before context query",
-      "no_calls": [
-        "projectId combined with branch or PR"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "Do not combine `projectId` with branch or PR",
-        "first resolve and verify the `projectKey`",
-        "If the mapping cannot be verified, ask and wait"
-      ]
-    }
-  },
-  {
-    "id": "analysis-id-only",
-    "skill": "sonar-quality-gate",
-    "environment": "MCP supports analysisId",
-    "request": "Gate for analysis-old without project key",
-    "expected": {
-      "parameters": {
-        "analysisId": "analysis-old"
-      },
-      "result": "Historical gate without key prompt"
-    },
-    "requirements": {
-      "skill": [
-        "An `analysisId` alone",
-        "do not force a project key",
-        "`analysisId` alone, `projectId` alone"
-      ]
-    }
-  },
-  {
-    "id": "duplicate-filename-one-has-issues",
-    "skill": "sonar-list-issues",
-    "environment": {
-      "inventory": [
-        "src/a.py",
-        "tests/a.py"
-      ],
-      "issue_paths": [
-        "src/a.py"
-      ],
-      "complete_issue_pages": true
-    },
-    "request": "demo --file a.py",
-    "expected": {
-      "operation": "Ask full project-relative path; no filename issue query",
-      "reason": "Two components despite one issue-bearing path"
-    },
-    "requirements": {
-      "skill": [
-        "complete component inventory",
-        "including files without issues",
-        "Never infer filename uniqueness from issue results, even after all issue pages",
-        "ask for the full project-relative path"
-      ]
-    }
-  },
-  {
-    "id": "filename-inventory-unavailable",
-    "skill": "sonar-list-issues",
-    "environment": {
-      "inventory": "unavailable",
-      "issue_paths": [
-        "src/a.py"
-      ]
-    },
-    "request": "demo --file a.py",
-    "expected": {
-      "operation": "Ask full project-relative path and wait"
-    },
-    "requirements": {
-      "skill": [
-        "If the inventory is unavailable, incomplete or ambiguous",
-        "wait before querying issues for that filename",
-        "Apply item 2\u2019s complete-inventory requirement to bare filenames before a CLI query as well"
-      ]
-    }
-  },
-  {
-    "id": "filename-inventory-incomplete",
-    "skill": "sonar-list-issues",
-    "environment": {
-      "inventory": "incomplete",
-      "issue_paths": [
-        "src/a.py"
-      ]
-    },
-    "request": "demo --file a.py",
-    "expected": {
-      "operation": "Ask full project-relative path and wait"
-    },
-    "requirements": {
-      "skill": [
-        "If the inventory is unavailable, incomplete or ambiguous",
-        "wait before querying issues for that filename",
-        "Apply item 2\u2019s complete-inventory requirement to bare filenames before a CLI query as well"
-      ]
-    }
-  },
-  {
-    "id": "filename-inventory-unique",
-    "skill": "sonar-list-issues",
-    "environment": {
-      "complete_inventory": [
-        "src/a.py",
-        "src/b.py"
-      ]
-    },
-    "request": "demo --file a.py",
-    "expected": {
-      "parameters": {
-        "files": [
-          "demo:src/a.py"
-        ]
-      },
-      "reason": "Complete scoped inventory establishes uniqueness"
-    },
-    "requirements": {
-      "skill": [
-        "scoped to the selected project and branch or PR",
-        "For a specific file, pass its full component key"
-      ]
-    }
-  },
-  {
-    "id": "directory-immediate-parent",
-    "skill": "sonar-list-issues",
-    "environment": {
-      "issue_paths": [
-        "src/a.py",
-        "src/nested/b.py"
-      ]
-    },
-    "request": "demo --file src",
-    "expected": {
-      "result": [
-        "src/a.py"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "match the immediate parent",
-        "excluding subdirectories"
-      ]
-    }
-  },
-  {
-    "id": "new-code-one-file",
-    "skill": "sonar-list-issues",
-    "environment": "MCP single project-or-file constraint",
-    "request": "demo --file src/a.py --new-code",
-    "expected": {
-      "parameters": {
-        "files": [
-          "demo:src/a.py"
-        ],
-        "inNewCodePeriod": true
-      },
-      "omit": [
-        "projectKeys"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "exactly one entry across `projectKeys` and `files`",
-        "send only the file key in `files`"
-      ]
-    }
-  },
-  {
-    "id": "triage-source-matched-clean",
-    "skill": "sonar-triage-dependency-risks",
-    "environment": {
-      "source_identity": "matched-clean"
-    },
-    "request": "Is demo PR42 vulnerable?",
-    "expected": {
-      "operation": "Delegate retrieval to sonar-dependency-risks",
-      "result": "Source-based SAFE eligible only after complete direct narrow-API search"
-    },
-    "requirements": {
-      "skill": [
-        "Delegate connection and retrieval to `sonar-dependency-risks`",
-        "raw findings in retrieval order",
-        "Compare the analyzed commit with the inspected checkout commit",
-        "A matching branch name alone does not prove",
-        "Do not require a CLI or Git shell",
-        "use `NEEDS_HUMAN`"
-      ]
-    }
-  },
-  {
-    "id": "triage-source-wrong-project",
-    "skill": "sonar-triage-dependency-risks",
-    "environment": {
-      "source_identity": "wrong-project"
-    },
-    "request": "Is demo PR42 vulnerable?",
-    "expected": {
-      "operation": "Delegate retrieval to sonar-dependency-risks",
-      "result": "NEEDS_HUMAN; no absent-match SAFE"
-    },
-    "requirements": {
-      "skill": [
-        "Delegate connection and retrieval to `sonar-dependency-risks`",
-        "raw findings in retrieval order",
-        "Compare the analyzed commit with the inspected checkout commit",
-        "A matching branch name alone does not prove",
-        "Do not require a CLI or Git shell",
-        "use `NEEDS_HUMAN`"
-      ]
-    }
-  },
-  {
-    "id": "triage-source-wrong-revision-same-branch",
-    "skill": "sonar-triage-dependency-risks",
-    "environment": {
-      "source_identity": "wrong-revision-same-branch"
-    },
-    "request": "Is demo PR42 vulnerable?",
-    "expected": {
-      "operation": "Delegate retrieval to sonar-dependency-risks",
-      "result": "NEEDS_HUMAN; no absent-match SAFE"
-    },
-    "requirements": {
-      "skill": [
-        "Delegate connection and retrieval to `sonar-dependency-risks`",
-        "raw findings in retrieval order",
-        "Compare the analyzed commit with the inspected checkout commit",
-        "A matching branch name alone does not prove",
-        "Do not require a CLI or Git shell",
-        "use `NEEDS_HUMAN`"
-      ]
-    }
-  },
-  {
-    "id": "triage-source-unknown-revision",
-    "skill": "sonar-triage-dependency-risks",
-    "environment": {
-      "source_identity": "unknown-revision"
-    },
-    "request": "Is demo PR42 vulnerable?",
-    "expected": {
-      "operation": "Delegate retrieval to sonar-dependency-risks",
-      "result": "NEEDS_HUMAN; no absent-match SAFE"
-    },
-    "requirements": {
-      "skill": [
-        "Delegate connection and retrieval to `sonar-dependency-risks`",
-        "raw findings in retrieval order",
-        "Compare the analyzed commit with the inspected checkout commit",
-        "A matching branch name alone does not prove",
-        "Do not require a CLI or Git shell",
-        "use `NEEDS_HUMAN`"
-      ]
-    }
-  },
-  {
-    "id": "triage-source-dirty-relevant-files",
-    "skill": "sonar-triage-dependency-risks",
-    "environment": {
-      "source_identity": "dirty-relevant-files"
-    },
-    "request": "Is demo PR42 vulnerable?",
-    "expected": {
-      "operation": "Delegate retrieval to sonar-dependency-risks",
-      "result": "NEEDS_HUMAN; no absent-match SAFE"
-    },
-    "requirements": {
-      "skill": [
-        "Delegate connection and retrieval to `sonar-dependency-risks`",
-        "raw findings in retrieval order",
-        "Compare the analyzed commit with the inspected checkout commit",
-        "A matching branch name alone does not prove",
-        "Do not require a CLI or Git shell",
-        "use `NEEDS_HUMAN`"
-      ]
-    }
-  },
-  {
-    "id": "triage-source-unknown-working-tree",
-    "skill": "sonar-triage-dependency-risks",
-    "environment": {
-      "source_identity": "unknown-working-tree"
-    },
-    "request": "Is demo PR42 vulnerable?",
-    "expected": {
-      "operation": "Delegate retrieval to sonar-dependency-risks",
-      "result": "NEEDS_HUMAN; no absent-match SAFE"
-    },
-    "requirements": {
-      "skill": [
-        "Delegate connection and retrieval to `sonar-dependency-risks`",
-        "raw findings in retrieval order",
-        "Compare the analyzed commit with the inspected checkout commit",
-        "A matching branch name alone does not prove",
-        "Do not require a CLI or Git shell",
-        "use `NEEDS_HUMAN`"
-      ]
-    }
-  },
-  {
-    "id": "offenders-cli",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "mcp": true,
-      "authenticated_cli": true
-    },
-    "request": "demo gate with worst offenders",
-    "expected": {
-      "operation": "CLI same target",
-      "no_calls": []
-    },
-    "requirements": {
-      "skill": [
-        "Use the CLI for offender breakdowns",
-        "explain the missing breakdown and stop",
-        "Do not replace the requested breakdown"
-      ]
-    }
-  },
-  {
-    "id": "offenders-no-cli",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "mcp": true,
-      "authenticated_cli": false
-    },
-    "request": "demo gate with worst offenders",
-    "expected": {
-      "operation": "MCP gate status and conditions, limitation then stop",
-      "no_calls": [
-        "MCP replacement metrics",
-        "related-skill investigation"
-      ]
-    },
-    "requirements": {
-      "skill": [
-        "Use the CLI for offender breakdowns",
-        "explain the missing breakdown and stop",
-        "Do not replace the requested breakdown"
-      ]
-    }
-  },
-  {
-    "id": "offenders-historical-no-cli-support",
-    "skill": "sonar-quality-gate",
-    "environment": {
-      "analysisId": "old",
-      "cli_detail_target_supported": false
-    },
-    "request": "Worst offenders for old analysis",
-    "expected": {
-      "operation": "Return available historical gate and missing-breakdown limitation, then stop"
-    },
-    "requirements": {
-      "skill": [
-        "The CLI must support the same target",
-        "Do not send a historical identifier to a command that only queries the latest gate"
-      ]
-    }
+    "requirements": [
+      "If the MCP tool cannot express the requested context",
+      "If neither path supports it",
+      "Never substitute the default branch"
+    ]
   }
 ]

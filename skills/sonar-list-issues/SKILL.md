@@ -25,8 +25,11 @@ sonar-list-issues my-project --new-code                    # only on new code
 
 ## Connection
 
-Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup).
-Follow the shared [analysis-context policy](../../references/data-skills.md#analysis-context).
+Prefer an exposed MCP tool that can express the requested operation and detail. Hosted MCP works independently of the CLI and Docker. Do not probe either before an MCP call, and do not probe container runtimes from these skills. Use an installed, authenticated CLI only when the required MCP tool is unavailable or cannot express requested detail. Do not switch merely because the CLI seems simpler. Check CLI authentication only for a CLI operation. Report access, authentication and tool errors rather than empty results.
+
+If neither backend can serve the request, offer the plugin's `sonar-integrate` skill, including hosted MCP setup without the CLI. Explain that setup can install or upgrade the CLI and write persistent MCP and hook configuration for this agent. Obtain explicit consent before invoking it, including for diagnostics. Stop if setup is declined. After setup, confirm the required tool is available before retrying. Keep diagnosis read-only and inside this skill: inspect exposed MCP tools, or run `sonar auth status` if the CLI is installed.
+
+Preserve the requested project, branch or PR across operations, pages and fallbacks. Do not send branch and PR together. If the MCP tool cannot express the requested context, use the authenticated CLI only if it can preserve that context. If neither path supports it, report the limitation and stop the affected operation. Never substitute the default branch or local project.
 
 ## Instructions
 
@@ -41,7 +44,7 @@ Normalize only the path portion: remove leading `./` segments and reject empty p
 (including Windows drive and UNC paths) and any `..` segment. For a specific project-relative file, prepend the resolved
 project key and `:` once. Never prefix a full key again.
 
-For project-scoped requests, follow the shared [project-key policy](../../references/data-skills.md#project-keys).
+For an operation that needs a project key, use explicit input first, then `sonar.projectKey` in the applicable repository's `sonar-project.properties`. If neither provides a key, ask for it and wait. Do not rely on an MCP default project, CLI auto-discovery, another configuration file or a guessed project. A missing key alone requires a key question, not setup. Pass the resolved key whenever the operation's exposed schema accepts it, even if optional.
 
 For a project request, always constrain MCP by project or file. Never omit both to discover the project.
 Only search across projects when explicitly requested and supported by the tool. Skip local project selection in that case.
@@ -89,11 +92,11 @@ Start at item 1 with the exposed MCP tool. Use item 4 only when the tool or a re
 2. **Resolve the component.** For one project, use `projectKeys: [<project-key>]` unless a full key in `files` already scopes the query.
    - For a specific file, pass its full component key in `files`. With `--new-code`, when the schema requires
      exactly one entry across `projectKeys` and `files`, send only the file key in `files`.
-   - For a bare filename, establish uniqueness from a complete component inventory scoped to the selected project and branch or PR, including files without issues. Use an exposed component-inventory operation if available. Never infer filename uniqueness from issue results, even after all issue pages. If the inventory is unavailable, incomplete or ambiguous, ask for the full project-relative path and wait before querying issues for that filename.
-   - For a directory, retain the project and other filters and match the immediate parent of returned file paths only, excluding subdirectories.
+   - For a bare filename, retain the project and other filters and match returned issue paths by filename. If more than one path matches, ask for the full project-relative path and wait. This identifies matches in the returned results, not filename uniqueness across the project.
+   - For a directory, retain the project and other filters and match the immediate parent of returned file paths only, excluding subdirectories. If the supplied name matches more than one directory path, ask for the full project-relative directory path and wait.
 3. **Page through results.** Follow the returned paging metadata. Report any cap or incomplete page.
-   Do not use issue pagination as a component inventory. Format matching results using Step 5.
-4. **CLI query.** Preserve every filter. Apply item 2’s complete-inventory requirement to bare filenames before a CLI query as well.
+   Resolve filename or directory ambiguity after collecting the relevant pages. Format matching results using Step 5.
+4. **CLI query.** Preserve every filter. Apply item 2’s filename and directory matching rules to returned issue paths as needed.
    If no backend supports the full request, explain the limitation and ask before changing it.
    The CLI targets one project. Always pass the resolved key with `-p`.
    Never substitute a local project for a cross-project search. Convert a full file key to the matching

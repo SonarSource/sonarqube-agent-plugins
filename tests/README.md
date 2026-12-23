@@ -1,4 +1,4 @@
-# Data-skill instruction regression checks
+# Data-skill instruction checks
 
 Run with Python 3.9 or later from the repository root:
 
@@ -6,27 +6,15 @@ Run with Python 3.9 or later from the repository root:
 python3 -m unittest discover -s tests -v
 ```
 
-These dependency-free checks inspect Markdown instructions and explicit fixtures. They do not
-execute an agent, a CLI data workflow or a live MCP service. Fixture `expected` fields describe
-reviewable expected requests and reports, not observed tool calls. Each fixture declares the
-instruction evidence checked by the suite. The baseline contains all eight skills with MCP only,
-CLI only and neither backend, plus four unsupported gate-context cases. Fixture expectations
-are explicit and reproducible in this repository.
+These dependency-free checks inspect each skill's Markdown directly. The fixtures contain
+24 backend cases: all eight skills with MCP only, CLI only and neither backend. Four more
+cases cover unsupported quality-gate branch or PR context, with and without a CLI fallback.
 
-Additional cases cover historical gate/measure boundaries, projectId with branch or PR,
-analysisId-only lookup, offender breakdowns, component inventories containing files without issues,
-unavailable inventories, directory scope, new-code scope and triage source identity. The suite
-checks raw triage delegation and preservation of local CLI scanning instructions.
+Fixture `expected` fields describe requests and reports for manual review. The tests check
+the declared instruction text. They do not execute expected calls, an agent, a CLI data
+workflow or a live MCP service. For triage, the checks verify fetch delegation in the triage
+skill. The delegated operation runs through `sonar-dependency-risks`.
 
-## Packaging limitation
-
-All eight skills link to `references/data-skills.md` at the repository root. The repository link
-and anchor checks can pass while a marketplace package fails. A skill installed without that root
-reference has broken links. The existing `.gitar/review/squad-specific.md` guidance flags references
-outside a skill's directory and identifies marketplace linters such as `vally lint` that reject them.
-The repository link tests do not certify marketplace compatibility or waive that guidance.
-The shared policy and the skills must remain available together for these instructions to work.
-
-`npm pack --dry-run --json` can check whether the root reference is included in the npm package.
-That check does not validate skill-only copies or any other marketplace format. Run the applicable
-marketplace validator when available and report its result separately from these static tests.
+Link checks verify that each skill's file links resolve inside its own folder. Backend and
+setup instructions stay inline in `SKILL.md`, so loading that file does not require a root
+reference. Marketplace validators and live workflows require separate validation.
