@@ -9,6 +9,10 @@ allowed-tools: Read, Grep, Glob, Bash(sonar:*), WebFetch, WebSearch, Agent, AskU
 
 Use this skill to determine whether SonarQube SCA findings are reachable in the current codebase. A vulnerable package version alone is never a verdict.
 
+## Connection
+
+Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup) and [analysis-context policy](../../references/data-skills.md#analysis-context).
+
 ## Guardrails
 
 - Triage only `VULNERABILITY` findings with status `OPEN` or `CONFIRM`. Preserve the order in which they were returned in the final report.
@@ -26,7 +30,7 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
-Pass any explicit project key to `sonar-dependency-risks`. Otherwise let that skill resolve the project.
+Pass any explicit project key to `sonar-dependency-risks`. Otherwise let that skill apply the shared project-key policy.
 Reject simultaneous `--branch` and `--pr`.
 State the project if known, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 

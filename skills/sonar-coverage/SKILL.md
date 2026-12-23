@@ -20,18 +20,9 @@ sonar-coverage my-project --file src/auth/login.py  # line-by-line detail for on
 
 ## Connection
 
-Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
-when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
-Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
-Report access and authentication errors instead of empty results.
-
-If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
-or run `sonar auth status` if the CLI is installed.
-Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
-MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
-Stop if declined. Retry the request after setup.
-
-Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
+Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup).
+For API calls, follow the shared [CLI request policy](../../references/data-skills.md#cli-requests).
+Follow the shared [analysis-context policy](../../references/data-skills.md#analysis-context).
 
 ## Instructions
 
@@ -46,11 +37,7 @@ Normalize only the path portion: remove leading `./` segments and reject empty p
 (including Windows drive and UNC paths) and any `..` segment. For a relative path, prepend the resolved
 project key and `:` once. Never prefix a full key again.
 
-Use an explicit project key first. Otherwise, check the applicable `.sonar-config.json` mapping or
-`sonar.projectKey` in `sonar-project.properties`. Use discovery on the selected backend when it identifies one matching project.
-Ask only if the operation still needs a project and the target is missing or ambiguous. Never guess a default.
-
-Preserve the selected PR across pages and fallbacks. If neither backend supports it, stop and explain. Never substitute the default branch.
+For project-scoped requests, follow the shared [project-key policy](../../references/data-skills.md#project-keys).
 
 ### Step 2: Parse optional flags from the user-provided arguments
 

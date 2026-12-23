@@ -18,16 +18,7 @@ sonar-list-projects my-project              # search by name or key
 
 ## Connection
 
-Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
-when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
-Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
-Report access and authentication errors instead of empty results.
-
-If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
-or run `sonar auth status` if the CLI is installed.
-Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
-MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
-Stop if declined. Retry the request after setup.
+Follow the shared [connection and setup policy](../../references/data-skills.md#connection-and-setup).
 
 ## Instructions
 
