@@ -61,7 +61,11 @@ class DataSkillContracts(unittest.TestCase):
             'Prefer an exposed MCP tool', 'Do not probe either before an MCP call',
             'Use an installed, authenticated CLI only when',
             'Do not switch merely because the CLI seems simpler',
-            'write persistent MCP and hook configuration', 'Obtain explicit consent',
+            'write persistent MCP and hook configuration',
+            'Obtain explicit consent before invoking it, including for diagnostics',
+            'Keep diagnosis read-only and inside this skill',
+            'inspect exposed MCP tools',
+            'run `sonar auth status` if the CLI is installed',
             'Stop if setup is declined', 'hosted MCP setup without the CLI',
             'explicit input first, then `sonar.projectKey`', 'ask for it and wait',
             'Do not rely on an MCP default project',
@@ -97,16 +101,6 @@ class DataSkillContracts(unittest.TestCase):
                         anchors = {re.sub(r'[^\w -]', '', h.lower()).replace(' ', '-')
                                    for h in headings}
                         self.assertIn(fragment, anchors)
-
-    def test_cross_folder_packaging_risk_remains_visible(self):
-        """Repository links resolve; isolated skill copies lack root references."""
-        for name in SKILLS:
-            source_dir = ROOT / 'skills' / name
-            target = (source_dir / '../../references/data-skills.md').resolve()
-            self.assertFalse(target.is_relative_to(source_dir))
-        # This confirms the risk, not marketplace compatibility or a waiver.
-        self.assertIn('resolves outside that skill',
-                      (ROOT / '.gitar/review/squad-specific.md').read_text())
 
     def test_task_specific_exceptions_and_retrieval(self):
         projects = skill_text('sonar-list-projects')

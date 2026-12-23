@@ -24,7 +24,7 @@ All eight skills link to `references/data-skills.md` at the repository root. The
 and anchor checks can pass while a marketplace package fails. A skill installed without that root
 reference has broken links. The existing `.gitar/review/squad-specific.md` guidance flags references
 outside a skill's directory and identifies marketplace linters such as `vally lint` that reject them.
-The tests expose this boundary; they do not waive the guidance or certify marketplace compatibility.
+The repository link tests do not certify marketplace compatibility or waive that guidance.
 The shared policy and the skills must remain available together for these instructions to work.
 
 `npm pack --dry-run --json` can check whether the root reference is included in the npm package.
