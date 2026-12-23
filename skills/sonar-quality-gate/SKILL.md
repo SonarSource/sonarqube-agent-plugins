@@ -47,7 +47,9 @@ For an operation that needs a project key, use explicit input first, then `sonar
 
 **MCP:** Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the resolved `projectKey` and selected `branch` or `pullRequest`. Check context support before calling; use the Connection fallback rule if the requested branch or PR is unsupported.
 
-**Requested worst offenders:** Use the CLI for offender breakdowns; MCP supplies status and conditions. The CLI must support the same target. If that CLI detail is unavailable, report the gate status and conditions through MCP when possible, explain the missing breakdown and stop. Do not replace the requested breakdown with other MCP metrics or related-skill investigations.
+**Requested worst offenders:** If MCP supplied the gate, use the CLI only for the requested breakdown. Before requesting CLI data, verify from connection metadata that both tools target the same SonarQube server and, where applicable, the same organization. Matching project keys and branch or PR names alone are insufficient. If the deployment differs or cannot be verified, skip the CLI query and report the MCP status and conditions with the breakdown marked unavailable.
+
+If the CLI supplies the gate, use the breakdown from that same response. In either case, preserve the project key and branch or PR. If the breakdown is missing, explain the limitation and stop. Do not substitute other MCP metrics or related-skill investigations.
 
 **CLI fallback for status:** Use `sonar quality-gate status` for the same project key and selected branch or PR when MCP cannot express that target.
 

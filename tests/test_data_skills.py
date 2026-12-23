@@ -38,6 +38,14 @@ class DataSkillContracts(unittest.TestCase):
                 for token in row['requirements']:
                     self.assertIn(token, text)
 
+    def test_gate_breakdown_requires_matching_deployment(self):
+        text = (ROOT / 'skills/sonar-quality-gate/SKILL.md').read_text()
+        rule = text.split('**Requested worst offenders:**', 1)[1].split('**CLI fallback', 1)[0]
+        self.assertIn('same SonarQube server', rule)
+        self.assertIn('same organization', rule)
+        self.assertIn('differs or cannot be verified, skip the CLI query', rule)
+        self.assertIn('breakdown marked unavailable', rule)
+
     def test_skill_links_resolve_inside_bundle(self):
         for name in SKILLS:
             source = ROOT / 'skills' / name / 'SKILL.md'
