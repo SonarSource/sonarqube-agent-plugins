@@ -16,6 +16,7 @@ sonar-list-projects                      # list all accessible projects
 sonar-list-projects my-project              # search by name or key
 ```
 
+<!-- BEGIN generated connection -->
 ## Connection
 
 Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
@@ -33,6 +34,7 @@ Report access and authentication errors instead of empty results. If neither bac
 keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
 MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
+<!-- END generated connection -->
 
 ## Instructions
 
