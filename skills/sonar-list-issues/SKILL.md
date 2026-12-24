@@ -1,15 +1,13 @@
 ---
 name: sonar-list-issues
-description: Search and filter SonarQube issues for a project, branch, or pull request via sonarqube-cli (`-p` is always required on the CLI; resolve the key from user arguments or sonar-project.properties)
+description: Search and filter SonarQube issues for a project, branch, or pull request through MCP or the CLI
 argument-hint: "[project-key?] [--severities values] [--statuses values] [--branch name | --pr id] [--file path] [--new-code]"
-allowed-tools: Read, Grep, Bash(sonar:*)
+allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__list_organizations, mcp__sonarqube__search_sonar_issues_in_projects
 ---
 
 # SonarQube — List Issues
 
-Search for issues in a SonarQube project using the `sonarqube-cli`.
-
-Unlike SonarQube MCP tools (which may use a default project from integration), **`sonar list issues` always requires `-p <project-key>`**. Resolve the key from the user-provided arguments or `sonar-project.properties` before running the CLI.
+Search and filter issues through MCP or the CLI.
 
 ## Usage
 
@@ -25,29 +23,45 @@ sonar-list-issues my-project --file 'src/auth/login form.py' --new-code
 sonar-list-issues my-project --new-code                    # only on new code
 ```
 
-## Prerequisites
+## Connection
 
-This skill uses the `sonarqube-cli` command. The CLI must be installed and authenticated before proceeding.
+Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
+Report access and authentication errors instead of empty results.
 
-**Before proceeding**, verify that `sonar` is available on your PATH and authenticated. If it is not, do not attempt to call any alternative commands or invent alternatives, and show the user:
+If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
+or run `sonar auth status` if the CLI is installed.
+Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
+MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
+Stop if declined. Retry the request after setup.
 
-> Unable to list issues.
->
-> **Possible causes:**
-> - `sonarqube-cli` not installed or not authenticated — invoke the sonar-integrate skill
-> - Project key is wrong or missing — `-p` is mandatory for `sonar list issues`; invoke the sonar-list-projects skill or set `sonar.projectKey` in `sonar-project.properties`
-
-Then ask the user (yes/no) whether to run the sonar-integrate skill now. Briefly explain what it does: it checks the SonarQube setup on their machine — installing or updating `sonarqube-cli` and verifying authentication — and re-configures the integration for this agent, including the SonarQube MCP server and secrets-scanning hooks. If they confirm, invoke the sonar-integrate skill yourself and follow it end-to-end in this session, then re-check and continue; if they decline, stop.
+If the Cloud tool needs `organization`, use the connected organization or discover it with `list_organizations`.
+Ask which one to use if ambiguous. Do not infer it from the project key.
 
 ## Instructions
 
-### Step 1: Resolve the project key
+### Step 1: Identify the target
 
-This flow uses **`sonar list issues`** (CLI), not MCP. The CLI **always** needs **`-p <project-key>`** — do not invoke it without a resolved key.
+A full file key already identifies the project when returned by SonarQube or explicitly identified as such.
+For other input, recognize a full key only by the exact resolved project key followed by `:`.
+Project keys can contain colons. Never split on the first colon. If the project conflicts or a colon could
+belong to either the path or the key, ask for clarification before querying.
 
-- If the user provided a project key, use it.
-- Otherwise look for `sonar.projectKey` in `sonar-project.properties` at the repo root.
-- If still not found, **do not run** `sonar list issues`. Tell the user: *"Invoke the sonar-list-projects skill to find your project key, then re-run with that key,"* or add `sonar.projectKey` to `sonar-project.properties`. (MCP integration defaults do **not** apply to this CLI command.)
+Normalize only the path portion: remove leading `./` segments and reject empty paths, absolute paths
+(including Windows drive and UNC paths) and any `..` segment. For a specific project-relative file, prepend the resolved
+project key and `:` once. Never prefix a full key again.
+
+When a key is needed, use explicit input first, then `sonar.projectKey` in the applicable `sonar-project.properties`.
+Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery on the selected backend.
+If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
+
+For a project request, always constrain MCP by project or file. Never omit both to discover the project.
+Only search across projects when explicitly requested and supported by the tool. Skip local project selection in that case.
+
+Before querying, check that the backend supports the requested branch or PR. Preserve it across pages and drill-downs.
+If the tool lacks that parameter, use the other backend for the same server, organization and project. If neither supports the context,
+stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -62,11 +76,12 @@ This flow uses **`sonar list issues`** (CLI), not MCP. The CLI **always** needs 
 
 `--branch` and `--pr` are mutually exclusive — if both are provided, stop and ask which context to use. `--file` accepts a project-relative path or a unique filename. A directory path selects only that directory's own files, not files in subdirectories. `--new-code` limits results to the new code period and takes no value.
 
-> `sonar list issues` does **not** support filtering by issue type, rule, or tag, nor `--component` or `--resolved` flags. Only the options above (plus `--format`, `--page`, and `--page-size`) exist. For additional filtering, inspect the exposed schema of `mcp__sonarqube__search_sonar_issues_in_projects` and use only the parameters it supports.
+For additional filters, check the exposed tool schema and, when using the CLI, `sonar list issues --help`.
+Use only supported filters. Never silently drop one.
 
-### Step 3: Validate arguments
+### Step 3: Validate arguments for CLI calls
 
-Before building the command, validate each user-supplied value against the following rules. If any value fails validation, stop and tell the user what was rejected and why — do not run the command. Validate the resolved project key (from args or `sonar-project.properties`) against the project-key pattern before running the CLI.
+Before building the command, validate each user-supplied value against the following rules. If any value fails validation, stop and tell the user what was rejected and why — do not run the command. Validate any project key passed with `-p` against the project-key pattern before running the CLI.
 
 | Argument       | Allowed pattern                                                                       |
 | -------------- | ------------------------------------------------------------------------------------- |
@@ -80,15 +95,36 @@ Before building the command, validate each user-supplied value against the follo
 
 Reject unknown flags and missing option values. For `--file`, this conservative pattern rejects shell metacharacters, quotes, and substitutions; explain rejected paths rather than altering them. Preserve accepted paths exactly, including spaces.
 
-### Step 4: Run `sonar list issues`
+### Step 4: Fetch issues
 
-Build and run the command using a shell command. **Always** pass **`-p`** with the key resolved in Step 1. Single-quote the validated `--file` value so spaces remain part of one argument; do not interpolate an unvalidated path.
+For a local CLI query, go directly to item 4. For MCP, start at item 1.
+
+1. **Map filters.** Inspect the schema of `mcp__sonarqube__search_sonar_issues_in_projects`.
+   Map `--severities` to `severities`, `--statuses` to `issueStatuses`, `--branch` to `branch`,
+   `--pr` to `pullRequest` and `--new-code` to `inNewCodePeriod: true`.
+   For an ordinary search without a status filter, use `OPEN` and `CONFIRMED` to match the CLI default.
+   For an explicit all-status search, include resolved results too.
+   Standard Experience values such as MINOR, MAJOR and CRITICAL may not match MQR severities.
+   If a filter cannot be represented faithfully, go to item 4 without issuing a broader query.
+2. **Resolve the component.** For one project, use `projectKeys: [<project-key>]` unless a full key in `files` already scopes the query.
+   - For a specific file, pass its full component key in `files`. With `--new-code`, when the schema requires
+     exactly one entry across `projectKeys` and `files`, send only the file key in `files`.
+   - For a filename or directory, keep the project and other filters, then match returned component paths across all pages.
+     Match a filename to one unique path. For a directory, match the immediate parent only, excluding subdirectories.
+     If uniqueness is uncertain, ask for the full path.
+3. **Page through results.** Follow the returned paging metadata. Report any cap or incomplete page.
+   Never infer uniqueness from a partial list or treat a matching issue path as proof of repository-wide uniqueness. Format matching results using Step 5.
+4. **CLI query.** Preserve every filter.
+   If no backend supports the full request, explain the limitation and ask before changing it.
+   For all statuses, explicitly pass every supported status. The CLI targets one project. Pass a known key with `-p` or let the CLI discover the current project.
+   Never substitute a local project for a cross-project search. Convert a full file key to the matching
+   project and relative path before Step 3 validation. Single-quote the validated path.
 
 ```bash
-sonar list issues -p <project-key> --format toon [--severities <values>] [--statuses <values>] [--branch <name> | --pull-request <id>] [--file '<path>'] [--new-code]
+sonar list issues [-p <project-key>] --format toon [--severities <values>] [--statuses <values>] [--branch <name> | --pull-request <id>] [--file '<path>'] [--new-code]
 ```
 
-Only include optional flags that were provided. Emit `--new-code` on its own, without a value.
+Keep the resolved scope and include only requested filters. Emit `--new-code` on its own, without a value.
 
 ### Step 5: Format the results
 
