@@ -58,7 +58,8 @@ stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Validate the path
 
-When provided, keep `--file` as a project-relative path. Remove leading `./` segments, then reject empty or absolute paths
+`--file` accepts only a project-relative path. Before either backend call, reject SonarQube component keys
+such as `org_proj:src/Foo.java` and ask for the relative path instead. Remove leading `./` segments, then reject empty or absolute paths
 (including Windows drive and UNC paths) and any `..` segment. Preserve spaces. For a bare filename,
 resolve a unique project-relative path or ask for one. Never infer uniqueness from a page of issues.
 
@@ -85,12 +86,15 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
 | Project | `projectKeys: [key]` | `-p <key>` or current project discovery |
 | File | Build `files: ["<key>:<path>"]` only here. Omit `projectKeys`. | `-p <key> --file '<path>'` |
 | Directory | Use `projectKeys: [key]` and match the exact parent directory across pages. | `-p <key> --file '<directory>'` |
-| Cross-project | Use the requested `projectKeys`. Omit scope only for an explicit organization-wide search. | Query each named project separately with `-p`. |
+| Cross-project | Use the requested `projectKeys`. Only omit scope for an explicit organization-wide search without `--new-code`. | Query each named project separately with `-p`. |
 
 Map `--branch`, `--pr`, `--statuses` and `--severities` to `branch`, `pullRequest`, `issueStatuses` and `severities`.
-Default to `OPEN` and `CONFIRMED`. For all statuses, pass every supported CLI status.
+Default to `OPEN` and `CONFIRMED`. For all statuses, explicitly pass every status supported by the target
+and backend in MCP `issueStatuses` or CLI `--statuses`. Include `IN_SANDBOX` only on Server when supported.
 Check MQR versus Standard severity values.
 `--new-code` sets `inNewCodePeriod: true` and requires exactly one entry across `projectKeys` and `files` per call.
+For cross-project `--new-code`, query each project separately, page each result and merge by project.
+If the project set is unknown, ask which projects to include before querying.
 
 If a filter cannot be represented, use a backend that preserves it or stop and explain. Never widen the query.
 Follow paging metadata, report partial results and exclude subdirectories from directory matches.
