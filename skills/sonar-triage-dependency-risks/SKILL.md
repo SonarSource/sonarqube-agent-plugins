@@ -1,7 +1,7 @@
 ---
 name: sonar-triage-dependency-risks
 description: Triage SonarQube SCA dependency risks by CVE reachability, prepare safe UI writeups, and optionally bundle confirmed package fixes.
-argument-hint: "[project-key?] [--branch name] [--pr id] [--fix]"
+argument-hint: "[project-key?] [--branch name | --pr id] [--fix]"
 allowed-tools: Read, Grep, Glob, Bash(sonar:*), WebFetch, WebSearch, Agent, AskUserQuestion, Skill, mcp__sonarqube__check_dependency
 ---
 
@@ -12,13 +12,13 @@ Use this skill to determine whether SonarQube SCA findings are reachable in the 
 ## Guardrails
 
 - Triage only `VULNERABILITY` findings with status `OPEN` or `CONFIRM`. Preserve the order in which they were returned in the final report.
-- Never classify a risk as `NOT_VULNERABLE` from a clean search unless the advisory identifies a narrow vulnerable API and the search covers all runtime-reachable code.
+- Never classify a risk as `NOT_VULNERABLE` from a clean search unless the advisory identifies a narrow vulnerable API and the search covers all runtime-reachable code. Every source-based `NOT_VULNERABLE` or proposed SAFE verdict also requires verified source identity as described in Step 3.
 - Never classify a transitive dependency (`release.directSummary` is `false`) as `NOT_VULNERABLE` because the project's own code has no call sites. The parent library may call the vulnerable API, and semantic navigation does not index dependency code. Cap such verdicts at `NEEDS_HUMAN` unless the advisory is withdrawn or the dependency is non-runtime.
 - Treat a search with timed-out files (`timed_out_files`) or code in a language that semantic navigation does not support as incomplete. An incomplete search ends in `NEEDS_HUMAN`, never `NOT_VULNERABLE`.
 - Treat reflection, generated code, framework wiring, plugin loading, configuration-driven execution, and uncertain advisory details as `NEEDS_HUMAN` unless a focused subagent investigation produces decisive evidence.
 - Never automatically mark a SonarQube finding SAFE. Prepare a paste-ready SAFE writeup for the user to apply in the UI.
 - Never change the default branch. Never push or create a pull request without explicit user confirmation.
-- Use semantic navigation for source code searches. Use shell commands only for repository, package-manager, and SonarQube operations.
+- Prefer semantic navigation for source code searches when the CLI is available. Without it, use the agent's native file-read and search tools. Incomplete reachability evidence requires `NEEDS_HUMAN`. Use shell commands only for repository, package-manager, and SonarQube operations.
 
 ## 1. Determine scope and mode
 
@@ -26,17 +26,29 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
-State the selected project, its bound directory, branch, scope, and mode before fetching findings.
+Pass any explicit project key to `sonar-dependency-risks`. Otherwise let that skill resolve the project.
+
+If both `--branch` and `--pr` are supplied, stop and ask which to use. Omit both when neither is requested.
+Preserve the selected branch or PR across calls, pages and fallbacks. If neither backend supports it,
+stop and explain the limitation. Never substitute the default branch.
+
+State the project if known, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 
 ## 2. Fetch and normalize findings
 
-Invoke the sonar-dependency-risks skill with the project key, `--branch`, and `--pr` arguments the user supplied. That skill resolves the project, calls the MCP tool or its CLI fallback, and handles setup errors. If it reports that risks cannot be fetched, stop and relay its message. Work from the raw results it retrieved, not its severity-grouped table.
+Delegate connection and retrieval to `sonar-dependency-risks` for stored results with the selected `--branch` or `--pr`.
+If the skill is missing, explain the dependency and stop. Request the server, organization (if applicable), resolved project identity and raw findings in retrieval order, before grouping by severity. If the fetch fails, relay the error and stop.
+Carry any partial-result warning into the report.
 
 Keep only risks whose `type` is `VULNERABILITY` and whose `status` is `OPEN` or `CONFIRM`. Never triage `MALWARE` risks by reachability, because malicious packages can execute at install time; list them first in the report as requiring immediate removal. License risks (`PROHIBITED_LICENSE`) have no reachability to assess; mention their count and leave them out. For each in-scope result, retain its key, CVE or vulnerability ID, severity, status, package name, version, package manager, direct or transitive status, and original result index. Group results by package and package manager.
 
-For each unique package version, call `mcp__sonarqube__check_dependency`. If that tool is unavailable (for example, risks were fetched through the CLI fallback), read the advisory from GHSA or OSV with `WebFetch` instead; if fixed versions or withdrawal status still cannot be established, classify the finding as `NEEDS_HUMAN`. Keep the advisory mechanism, CWEs, fixed and unaffected versions, withdrawal status, and package metadata. If an advisory is withdrawn, classify that finding as `NOT_VULNERABLE` and record the stated withdrawal reason.
+For each unique package version, call `mcp__sonarqube__check_dependency` only on a connection matching the stored findings. If no matching tool is available, read the advisory from GHSA or OSV with `WebFetch` instead; if fixed versions or withdrawal status still cannot be established, classify the finding as `NEEDS_HUMAN`. Keep the advisory mechanism, CWEs, fixed and unaffected versions, withdrawal status, and package metadata. If an advisory is withdrawn, classify that finding as `NOT_VULNERABLE` and record the stated withdrawal reason.
 
-## 3. Determine whether the package ships at runtime
+## 3. Verify source identity and runtime scope
+
+Before using source or build files to justify `NOT_VULNERABLE` or proposed SAFE, verify that the checkout belongs to the selected SonarQube project and matches the revision analyzed for the selected branch or PR. Compare the analyzed commit with the inspected checkout commit, and check for relevant uncommitted source, manifest, lockfile or configuration changes. A matching branch name alone does not prove a matching analyzed commit.
+
+Use available project configuration, analysis or PR revision metadata, and checkout revision and working-tree evidence from the agent or connected tools. Do not require a CLI or Git shell for hosted MCP-only reporting. If project or revision identity is unknown or mismatched, or relevant files are dirty, use `NEEDS_HUMAN` for conclusions that depend on those files. If relevant working-tree state is unavailable, treat source verification as unknown and use `NEEDS_HUMAN`. Continue the report and state the verification gap; an absent search match cannot justify SAFE. An authoritative withdrawn advisory can still justify `NOT_VULNERABLE` without local source evidence.
 
 Inspect the manifest, lockfile, and relevant build or bundle configuration for every resolved package group. Distinguish runtime dependencies from development, test, annotation-processing, build-only, or bundle-excluded dependencies.
 
@@ -55,7 +67,7 @@ Start from the advisory details returned by `mcp__sonarqube__check_dependency`. 
 
 ## 5. Verify reachability
 
-For supported languages, discover declarations with `sonar context navigation search-signatures`, then inspect callers with `trace-callers`. Use `search-bodies` for dynamic JavaScript or TypeScript call patterns. Search configuration and build files only when the mechanism requires them.
+The Step 3 source-identity check applies to both semantic navigation and native file searches. When the CLI is available, discover declarations with `sonar context navigation search-signatures`, then inspect callers with `trace-callers`. Use `search-bodies` for dynamic JavaScript or TypeScript call patterns. Without the CLI, inspect the checkout with native `Read`, `Grep` and `Glob` tools, using the advisory's exact API and configuration signals. Do not install the CLI to complete an MCP-only triage. If source files or sufficient navigation evidence are unavailable, complete the report with `NEEDS_HUMAN` for findings whose reachability is uncertain. Search configuration and build files only when the mechanism requires them.
 
 A search without matches does not prove absence. If any search reports `timed_out_files`, or runtime code that could reach the package is in an unsupported language, the search is incomplete and the verdict is `NEEDS_HUMAN`.
 
@@ -98,9 +110,12 @@ Create a feature branch from the branch or pull-request head that was triaged. U
 
 Regenerate affected lockfiles and run the repository’s relevant validation. Run `sonar analyze dependency-risks` from the directory bound to the SonarQube project (the repository root for single-binding repositories) to check the remediated dependency graph. Create one commit per package, with all CVEs resolved by that package in its commit message or body. Bundle all confirmed package commits into one pull request. Before publication, scan changed files for secrets and run the available SonarQube analysis. Ask for confirmation immediately before `git push` and again immediately before creating the pull request.
 
+This fresh local scan is a separate CLI capability. It is not required for an MCP-only report without remediation. Stored MCP findings do not validate uncommitted dependency upgrades.
+
 ## Completion checklist
 
 - Every in-scope `OPEN` or `CONFIRM` vulnerability finding has one verdict and evidence.
 - No `NOT_VULNERABLE` verdict relies on package version alone, an incomplete source search, or missing call sites for a runtime transitive dependency.
+- Every source-based `NOT_VULNERABLE` or proposed SAFE verdict has matching project and analyzed-commit evidence, with no relevant uncommitted changes. Unknown or mismatched identity is reported as `NEEDS_HUMAN`.
 - UI writeups are concise, self-contained, and not automatically submitted.
 - Fixes, if authorized, use one branch, one commit per package, and one pull request.

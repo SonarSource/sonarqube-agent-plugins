@@ -1,8 +1,8 @@
 ---
 name: sonar-dependency-risks
 description: "Read dependency risks from an analyzed SonarQube project, or scan a local checkout for vulnerabilities, malware and license risks. The local scan requires sonarqube-cli."
-argument-hint: "[project-key?] [--branch name] [--pr id]"
-allowed-tools: Read, Grep, Bash(docker ps:*), Bash(podman ps:*), Bash(nerdctl ps:*), Bash(sonar:*)
+argument-hint: "[project-key?] [--branch name | --pr id]"
+allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__list_organizations, mcp__sonarqube__search_dependency_risks
 ---
 
 # SonarQube — Dependency Risks
@@ -21,23 +21,37 @@ sonar-dependency-risks my-project --branch feature/auth
 sonar-dependency-risks my-project --pr 42
 ```
 
-## Prerequisites
+## Connection
 
-Reading stored risks requires SonarQube Advanced Security and a connection to the project. Prefer the connected SonarQube MCP tool `search_dependency_risks` when the session exposes it.
+Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
+when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
+Never probe container runtimes or require CLI checks for MCP.
 
-If the MCP tool is unavailable, use the stored-results CLI fallback in Step 3 when a local shell and an authenticated CLI are available. Otherwise, offer setup through the plugin's `sonar-integrate` skill. In a cloud agent or a session without a local shell, use its hosted MCP setup for SonarQube Cloud. With a local shell, use its local setup. After setup, confirm the applicable tool is available before resuming.
+Before sending checkout metadata, match the connection to any server and organization specified in
+`.sonar-config.json` or `sonar-project.properties`. Skip conflicting connections. If a binding cannot be
+verified or the target is ambiguous, ask before querying. Repeat this check when switching backends.
 
-If the connection is already configured but the tool is missing, check the tool permissions and connection status. For a local MCP configuration that runs in a container, check the configured container runtime. If a call fails, report the specific error, such as missing Advanced Security, project access or an unknown project key.
+On Cloud, use the connected organization. If unclear, use `list_organizations` or ask which one to use.
+Never infer it from a project key. Pass `organization` only when the tool schema accepts it and needs it.
+
+Report access and authentication errors instead of empty results. If neither backend is available,
+keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
+Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
+MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
 
 ## Instructions
 
-### Step 1: Resolve the project key (only when needed)
+Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
 
-MCP tools sometimes **do not require** `projectKey` after the sonar-integrate skill has stored the default project for this workspace. Resolve a key only when you must pass it (tool schema requires it, or the user targets another project):
+### Step 1: Identify the target
 
-- If the user provided a project key, use it.
-- Otherwise look for `sonar.projectKey` in `sonar-project.properties` at the repo root.
-- If still not found, **omit `projectKey`** in MCP calls and rely on the integration default.
+When a key is needed, use explicit input first, then `sonar.projectKey` in the applicable `sonar-project.properties`.
+Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery on the selected backend.
+If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
+
+If both `--branch` and `--pr` are supplied, stop and ask which to use. Omit both when neither is requested.
+Preserve the selected branch or PR across calls, pages and fallbacks. If neither backend supports it,
+stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments
 
@@ -46,26 +60,26 @@ MCP tools sometimes **do not require** `projectKey` after the sonar-integrate sk
 | `--branch <name>` | `branch`          |
 | `--pr <id>`       | `pullRequest`     |
 
-`--branch` and `--pr` are mutually exclusive — if the user passes both, stop and ask which one they mean. Omit both to use the default branch.
+### Step 3: Fetch stored risks
 
-### Step 3: Call the SonarQube MCP tool `search_dependency_risks`
+Stored risks require SonarQube Advanced Security.
 
-Pass the resolved `projectKey` if the tool accepts it. Omit it when the tool applies a configured default for the requested project. If the tool requires a key and Step 1 could not resolve one, ask for it.
+**MCP:** Call `mcp__sonarqube__search_dependency_risks` with the resolved `projectKey` using the exposed tool schema.
 
 ```json
 {
-  "projectKey": "<when applicable>",
+  "projectKey": "<project-key>",
   "branch": "<name>",       // if --branch was given
   "pageIndex": 1,
   "pageSize": 50
 }
 ```
 
-For `--pr`, replace `branch` with `pullRequest` and use the SonarQube pull request key as its value. Omit `projectKey` from the payload when the integration default applies. Include at most one of `branch` and `pullRequest`, and omit unused optional fields.
+For `--pr`, replace `branch` with `pullRequest` and use the SonarQube pull request key as its value. Include at most one of `branch` and `pullRequest`, and omit unused optional fields.
 
 If a page returns 50 results, request the next page with `pageIndex` incremented. Stop when a page contains fewer than 50 results, and combine all pages in the order they were returned.
 
-**CLI fallback for stored results:** If the MCP tool is unavailable and the authenticated CLI is available in a local shell, use the API command below. Check `sonar api get --help` for the installed syntax. This path needs an explicit project key. If Step 1 did not resolve one, ask for it or use `sonar-list-projects`.
+**CLI for stored results:** Check `sonar api get --help` for the installed syntax. Use the project key resolved in Step 1.
 
 The same command works on SonarQube Server and SonarQube Cloud — `sonar api` routes the V2 path to the right host:
 
@@ -77,7 +91,9 @@ The SCA REST endpoint uses `branchKey` and `pullRequestKey`; the MCP tool uses `
 
 Paginate the same way as the MCP call, using `page.total` from the response to know when you have every result. Each entry in `issuesReleases` carries the risk `key`, `status`, `severity`, `vulnerabilityId`, and the package under `release`.
 
-If this also fails, report the error and the applicable setup or project-access step.
+Report any cap or partial result. If the caller is `sonar-triage-dependency-risks`, return the server, organization (if applicable),
+resolved project key and raw findings in retrieval order
+with any warnings or errors and skip the display steps.
 
 ### Step 4: Format the results
 
@@ -119,5 +135,5 @@ Omit columns that are not present in the response. Omit severity sections that h
 ### Step 5: Next steps
 
 - To fix a vulnerable dependency: *"Ask me to update `<dependency>` to a safe version."*
-- To check the quality gate: *"Invoke the sonar-quality-gate skill (add a project key only if you are not using the integration default)."*
-- To check code-level security issues: *"Invoke the sonar-list-issues skill with the project key (or use `sonar.projectKey` in the repo) with filters as needed — `sonar list issues` always requires `-p`."*
+- To check the quality gate: *"Invoke the sonar-quality-gate skill (use the resolved project key)."*
+- To check code-level security issues: *"Invoke the sonar-list-issues skill with the selected project key."*
