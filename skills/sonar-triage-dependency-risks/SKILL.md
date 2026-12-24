@@ -1,7 +1,7 @@
 ---
 name: sonar-triage-dependency-risks
 description: Triage SonarQube SCA dependency risks by CVE reachability, prepare safe UI writeups, and optionally bundle confirmed package fixes.
-argument-hint: "[project-key?] [--branch name] [--pr id] [--fix]"
+argument-hint: "[project-key?] [--branch name | --pr id] [--fix]"
 allowed-tools: Read, Grep, Glob, Bash(sonar:*), WebFetch, WebSearch, Agent, AskUserQuestion, Skill, mcp__sonarqube__check_dependency
 ---
 
@@ -27,7 +27,11 @@ Determine whether the request targets one finding, a supplied ordered list, or t
 Use report-only mode for questions such as “are we vulnerable?” or when the request does not explicitly ask to fix risks. Use triage-and-fix mode only when the user explicitly requests fixes or passes `--fix`.
 
 Pass any explicit project key to `sonar-dependency-risks`. Otherwise let that skill resolve the project.
-Reject simultaneous `--branch` and `--pr`. If the selected context is unsupported, stop without using the default branch.
+
+If both `--branch` and `--pr` are supplied, stop and ask which to use. Omit both when neither is requested.
+Preserve the selected branch or PR across calls, pages and fallbacks. If neither backend supports it,
+stop and explain the limitation. Never substitute the default branch.
+
 State the project if known, checkout directory (if available), branch or PR, scope, and mode before fetching findings. Stored findings do not require a bound local CLI directory.
 
 ## 2. Fetch and normalize findings

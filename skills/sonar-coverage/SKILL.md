@@ -2,7 +2,7 @@
 name: sonar-coverage
 description: Find files with low test coverage and inspect uncovered lines in a SonarQube project
 argument-hint: "[project-key?] [--max n] [--file key] [--branch name | --pr id]"
-allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__search_files_by_coverage, mcp__sonarqube__get_file_coverage_details
+allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__list_organizations, mcp__sonarqube__search_files_by_coverage, mcp__sonarqube__get_file_coverage_details
 ---
 
 # SonarQube — Coverage
@@ -20,25 +20,25 @@ sonar-coverage my-project --file src/auth/login.py  # line-by-line detail for on
 
 ## Connection
 
-Before the first project query, compare available connection metadata with any server or organization
-specified for this checkout in `.sonar-config.json` or `sonar-project.properties`.
-Skip conflicting connections. If a binding cannot be verified or several targets remain plausible,
-ask which target to use before sending checkout metadata. Apply the same check when switching backends.
-
-Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
 when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
-Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
-Report access and authentication errors instead of empty results.
+Never probe container runtimes or require CLI checks for MCP.
 
-If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
-or run `sonar auth status` if the CLI is installed.
+Before sending checkout metadata, match the connection to any server and organization specified in
+`.sonar-config.json` or `sonar-project.properties`. Skip conflicting connections. If a binding cannot be
+verified or the target is ambiguous, ask before querying. Repeat this check when switching backends.
+
+On Cloud, use the connected organization. If unclear, use `list_organizations` or ask which one to use.
+Never infer it from a project key. Pass `organization` only when the tool schema accepts it and needs it.
+
+Report access and authentication errors instead of empty results. If neither backend is available,
+keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
-MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
-Stop if declined. Retry the request after setup.
-
-Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
+MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
 
 ## Instructions
+
+Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
 
 ### Step 1: Identify the target
 
@@ -55,8 +55,8 @@ When a key is needed, use explicit input first, then `sonar.projectKey` in the a
 Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery on the selected backend.
 If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
 
-Before querying, check that the backend supports the requested branch or PR. Preserve it across pages and drill-downs.
-If the tool lacks that parameter, try the other backend for the same project. If neither supports the context,
+If both `--branch` and `--pr` are supplied, stop and ask which to use. Omit both when neither is requested.
+Preserve the selected branch or PR across calls, pages and fallbacks. If neither backend supports it,
 stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments
@@ -68,9 +68,8 @@ stop and explain the limitation. Never substitute the default branch.
 | `--pr <id>`    | Analyse a pull request instead of the main branch                           |
 | `--file <key>` | Skip the file list and go straight to line-by-line detail for this file key |
 
-Choose one context. If both flags are present, ask which to use. For a branch, replace `pullRequest` with
+For a branch, replace `pullRequest` with
 `branch` in every MCP example and use `&branch=<name>` instead of `&pullRequest=<id>` in CLI URLs.
-Omit both parameters when neither was requested.
 
 ### Step 3: Run the appropriate flow
 

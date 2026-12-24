@@ -19,23 +19,25 @@ sonar-fix-issue Remove unused variable in MyClass.java
 
 ## Connection
 
-Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
 when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
-Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
-Report access and authentication errors instead of empty results.
+Never probe container runtimes or require CLI checks for MCP.
 
-If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
-or run `sonar auth status` if the CLI is installed.
+Before sending checkout metadata, match the connection to any server and organization specified in
+`.sonar-config.json` or `sonar-project.properties`. Skip conflicting connections. If a binding cannot be
+verified or the target is ambiguous, ask before querying. Repeat this check when switching backends.
+
+On Cloud, use the connected organization. If unclear, use `list_organizations` or ask which one to use.
+Never infer it from a project key. Pass `organization` only when the tool schema accepts it and needs it.
+
+Report access and authentication errors instead of empty results. If neither backend is available,
+keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
-MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
-Stop if declined. Retry the request after setup.
-
-Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
-
-If the Cloud tool needs `organization`, use the connected organization or discover it with `list_organizations`.
-Ask which one to use if ambiguous. Do not infer it from the project key.
+MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
 
 ## Instructions
+
+Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
 
 ### Step 1: Identify the issue
 

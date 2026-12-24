@@ -25,64 +25,42 @@ sonar-list-issues my-project --new-code                    # only on new code
 
 ## Connection
 
-Before the first project query, compare available connection metadata with any server or organization
-specified for this checkout in `.sonar-config.json` or `sonar-project.properties`.
-Skip conflicting connections. If a binding cannot be verified or several targets remain plausible,
-ask which target to use before sending checkout metadata. Apply the same check when switching backends.
-
-Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
 when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
-Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
-Report access and authentication errors instead of empty results.
+Never probe container runtimes or require CLI checks for MCP.
 
-If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
-or run `sonar auth status` if the CLI is installed.
+Before sending checkout metadata, match the connection to any server and organization specified in
+`.sonar-config.json` or `sonar-project.properties`. Skip conflicting connections. If a binding cannot be
+verified or the target is ambiguous, ask before querying. Repeat this check when switching backends.
+
+On Cloud, use the connected organization. If unclear, use `list_organizations` or ask which one to use.
+Never infer it from a project key. Pass `organization` only when the tool schema accepts it and needs it.
+
+Report access and authentication errors instead of empty results. If neither backend is available,
+keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
-MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
-Stop if declined. Retry the request after setup.
-
-If the Cloud tool needs `organization`, use the connected organization or discover it with `list_organizations`.
-Ask which one to use if ambiguous. Do not infer it from the project key.
+MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
 
 ## Instructions
 
 ### Step 1: Identify the target
 
-A full file key already identifies the project when returned by SonarQube or explicitly identified as such.
-For other input, recognize a full key only by the exact resolved project key followed by `:`.
-Project keys can contain colons. Never split on the first colon. If the project conflicts or a colon could
-belong to either the path or the key, ask for clarification before querying.
-
-Normalize only the path portion: remove leading `./` segments and reject empty paths, absolute paths
-(including Windows drive and UNC paths) and any `..` segment. For a specific project-relative file, prepend the resolved
-project key and `:` once. Never prefix a full key again.
+Use the current project unless the user explicitly requests a cross-project search.
+For a cross-project search, skip local project discovery.
 
 When a key is needed, use explicit input first, then `sonar.projectKey` in the applicable `sonar-project.properties`.
 Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery on the selected backend.
 If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
 
-For a project request, always constrain MCP by project or file. Never omit both to discover the project.
-Only search across projects when explicitly requested and supported by the tool. Skip local project selection in that case.
-
-Before querying, check that the backend supports the requested branch or PR. Preserve it across pages and drill-downs.
-If the tool lacks that parameter, try the other backend for the same project. If neither supports the context,
+If both `--branch` and `--pr` are supplied, stop and ask which to use. Omit both when neither is requested.
+Preserve the selected branch or PR across calls, pages and fallbacks. If neither backend supports it,
 stop and explain the limitation. Never substitute the default branch.
 
-### Step 2: Parse optional flags from the user-provided arguments
+### Step 2: Validate the path
 
-| Flag                     | Maps to CLI option |
-| ------------------------ | ------------------ |
-| `--severities <values>`  | `--severities`     |
-| `--statuses <values>`    | `--statuses`       |
-| `--branch <name>`        | `--branch`         |
-| `--pr <id>`              | `--pull-request`   |
-| `--file <path>`          | `--file`           |
-| `--new-code`             | `--new-code` (boolean flag, no value) |
-
-`--branch` and `--pr` are mutually exclusive — if both are provided, stop and ask which context to use. `--file` accepts a project-relative path or a unique filename. A directory path selects only that directory's own files, not files in subdirectories. `--new-code` limits results to the new code period and takes no value.
-
-For additional filters, check the exposed tool schema and, when using the CLI, `sonar list issues --help`.
-Use only supported filters. Never silently drop one.
+When provided, keep `--file` as a project-relative path. Remove leading `./` segments, then reject empty or absolute paths
+(including Windows drive and UNC paths) and any `..` segment. Preserve spaces. For a bare filename,
+resolve a unique project-relative path or ask for one. Never infer uniqueness from a page of issues.
 
 ### Step 3: Validate arguments for CLI calls
 
@@ -102,34 +80,26 @@ Reject unknown flags and missing option values. For `--file`, this conservative 
 
 ### Step 4: Fetch issues
 
-For a local CLI query, go directly to item 4. For MCP, start at item 1.
+| Scope | MCP `search_sonar_issues_in_projects` | CLI `sonar list issues` |
+| --- | --- | --- |
+| Project | `projectKeys: [key]` | `-p <key>` or current project discovery |
+| File | Build `files: ["<key>:<path>"]` only here. Omit `projectKeys`. | `-p <key> --file '<path>'` |
+| Directory | Use `projectKeys: [key]` and match the exact parent directory across pages. | `-p <key> --file '<directory>'` |
+| Cross-project | Use the requested `projectKeys`. Omit scope only for an explicit organization-wide search. | Query each named project separately with `-p`. |
 
-1. **Map filters.** Inspect the schema of `mcp__sonarqube__search_sonar_issues_in_projects`.
-   Map `--severities` to `severities`, `--statuses` to `issueStatuses`, `--branch` to `branch`,
-   `--pr` to `pullRequest` and `--new-code` to `inNewCodePeriod: true`.
-   For an ordinary search without a status filter, use `OPEN` and `CONFIRMED` to match the CLI default.
-   For an explicit all-status search, include resolved results too.
-   Standard Experience values such as MINOR, MAJOR and CRITICAL may not match MQR severities.
-   If a filter cannot be represented faithfully, go to item 4 without issuing a broader query.
-2. **Resolve the component.** For one project, use `projectKeys: [<project-key>]` unless a full key in `files` already scopes the query.
-   - For a specific file, pass its full component key in `files`. With `--new-code`, when the schema requires
-     exactly one entry across `projectKeys` and `files`, send only the file key in `files`.
-   - For a filename or directory, keep the project and other filters, then match returned component paths across all pages.
-     Match a filename to one unique path. For a directory, match the immediate parent only, excluding subdirectories.
-     If uniqueness is uncertain, ask for the full path.
-3. **Page through results.** Follow the returned paging metadata. Report any cap or incomplete page.
-   Never infer uniqueness from a partial list or treat a matching issue path as proof of repository-wide uniqueness. Format matching results using Step 5.
-4. **CLI query.** Preserve every filter.
-   If no backend supports the full request, explain the limitation and ask before changing it.
-   For all statuses, explicitly pass every supported status. The CLI targets one project. Pass a known key with `-p` or let the CLI discover the current project.
-   Never substitute a local project for a cross-project search. Convert a full file key to the matching
-   project and relative path before Step 3 validation. Single-quote the validated path.
+Map `--branch`, `--pr`, `--statuses` and `--severities` to `branch`, `pullRequest`, `issueStatuses` and `severities`.
+Default to `OPEN` and `CONFIRMED`. For all statuses, pass every supported CLI status.
+Check MQR versus Standard severity values.
+`--new-code` sets `inNewCodePeriod: true` and requires exactly one entry across `projectKeys` and `files` per call.
+
+If a filter cannot be represented, use a backend that preserves it or stop and explain. Never widen the query.
+Follow paging metadata, report partial results and exclude subdirectories from directory matches.
 
 ```bash
 sonar list issues [-p <project-key>] --format toon [--severities <values>] [--statuses <values>] [--branch <name> | --pull-request <id>] [--file '<path>'] [--new-code]
 ```
 
-Keep the resolved scope and include only requested filters. Emit `--new-code` on its own, without a value.
+Pass the validated path unchanged as one quoted argument. Emit `--new-code` without a value.
 
 ### Step 5: Format the results
 

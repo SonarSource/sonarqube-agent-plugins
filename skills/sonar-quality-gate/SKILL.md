@@ -1,8 +1,8 @@
 ---
 name: sonar-quality-gate
 description: Show SonarQube quality gate status for a project — pass/fail and each condition (metric key, threshold, actual value), plus worst-offender breakdowns.
-argument-hint: "[project-key?] [--branch name] [--pr id]"
-allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__get_project_quality_gate_status, mcp__sonarqube__get_component_measures
+argument-hint: "[project-key?] [--branch name | --pr id]"
+allowed-tools: Read, Grep, Bash(sonar:*), mcp__sonarqube__list_organizations, mcp__sonarqube__get_project_quality_gate_status, mcp__sonarqube__get_component_measures
 ---
 
 # SonarQube — Quality gate
@@ -20,25 +20,25 @@ sonar-quality-gate my-project --pr 42
 
 ## Connection
 
-Before the first project query, compare available connection metadata with any server or organization
-specified for this checkout in `.sonar-config.json` or `sonar-project.properties`.
-Skip conflicting connections. If a binding cannot be verified or several targets remain plausible,
-ask which target to use before sending checkout metadata. Apply the same check when switching backends.
-
-Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
+Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
 when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
-Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
-Report access and authentication errors instead of empty results.
+Never probe container runtimes or require CLI checks for MCP.
 
-If neither backend is available, report the problem. Keep diagnostics read-only: inspect exposed MCP tools
-or run `sonar auth status` if the CLI is installed.
+Before sending checkout metadata, match the connection to any server and organization specified in
+`.sonar-config.json` or `sonar-project.properties`. Skip conflicting connections. If a binding cannot be
+verified or the target is ambiguous, ask before querying. Repeat this check when switching backends.
+
+On Cloud, use the connected organization. If unclear, use `list_organizations` or ask which one to use.
+Never infer it from a project key. Pass `organization` only when the tool schema accepts it and needs it.
+
+Report access and authentication errors instead of empty results. If neither backend is available,
+keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
-MCP and hook configuration for this agent. Invoke it only with explicit approval for those changes.
-Stop if declined. Retry the request after setup.
-
-Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
+MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
 
 ## Instructions
+
+Percent-encode each query value separately and quote the entire CLI URL. Never interpolate unchecked shell input.
 
 ### Step 1: Identify the target
 
@@ -49,8 +49,8 @@ When a key is needed, use explicit input first, then `sonar.projectKey` in the a
 Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery on the selected backend.
 If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
 
-Before querying, check that the backend supports the requested branch or PR. Preserve it across pages and drill-downs.
-If the tool lacks that parameter, try the other backend for the same project. If neither supports the context,
+If both `--branch` and `--pr` are supplied, stop and ask which to use. Omit both when neither is requested.
+Preserve the selected branch or PR across calls, pages and fallbacks. If neither backend supports it,
 stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Parse optional filters from the user-provided arguments
@@ -60,32 +60,25 @@ stop and explain the limitation. Never substitute the default branch.
 | `--branch <name>` | `--branch`       | `branch`                   |
 | `--pr <id>`        | `--pull-request` | `pullRequest`              |
 
-`--branch` and `--pr` are mutually exclusive — if the user passes both, stop and ask which one they mean. Omit flags/keys not provided. If the MCP tool uses different parameter names, follow the schema exposed by your SonarQube MCP server.
-
 ### Step 3: Fetch the quality gate
 
-**MCP:** Use `mcp__sonarqube__get_project_quality_gate_status` for status and conditions with the Step 1 identifier (`projectKey`, `projectId` or `analysisId`) and the selected
-`branch` or `pullRequest`.
+**Status and conditions.** Call `mcp__sonarqube__get_project_quality_gate_status` with the Step 1 identifier
+(`projectKey`, `projectId` or `analysisId`) and the selected context. If MCP cannot query that target,
+use the CLI command below once for the same target and read `qualityGate` from its JSON.
 
-**CLI:** Use `sonar quality-gate status` when it can query the same target.
-Before supplementing an MCP gate with CLI details, verify the same server, organization, project and analysis scope.
-If that cannot be verified, keep the MCP gate and report the breakdown as unavailable. For requested worst offenders,
-prefer this command because it returns the gate and breakdowns together. If breakdowns are unavailable,
-report the gate using MCP when possible, explain the limitation and stop.
+**Worst offenders, only on request.** Reuse the CLI response if available. Otherwise, run the command once
+after verifying that the server, organization, project and analysis scope match the MCP result.
+If the CLI is unavailable, the target cannot be matched or no breakdown is returned, report the gate and limitation, then stop.
 
-Before interpolating a command, validate project keys against `^[a-zA-Z0-9_\-\.:]+$`, branch names against `^[a-zA-Z0-9_\-\./]+$`, and pull request IDs as digits only. Reject invalid values rather than altering them.
+Before running the CLI, validate project keys against `^[a-zA-Z0-9_\-\.:]+$`, branches against
+`^[a-zA-Z0-9_\-\./]+$` and PR IDs as digits only. Pass a known key with `-p`.
 
 ```bash
 sonar quality-gate status [-p <project-key>] [--branch <name> | --pull-request <id>] --all --format json
 ```
 
-Pass a known key with `-p` or let the CLI discover the current project. Use `--all` to include passing conditions.
-If the installed CLI lacks `--all`, use the status API below for the full list.
-If an older CLI lacks the command, resolve the key for the same project before fetching status and conditions from
-`sonar api get "/api/qualitygates/project_status?projectKey=<project-key>[&branch=<name>][&pullRequest=<id>]"`
-and read `projectStatus`.
+If an older CLI lacks the command or `--all`, report the version limitation and retain any available MCP result.
 
-Read the gate from `qualityGate` in CLI JSON, `projectStatus` in API responses or directly from MCP.
 Use the gate’s `status` and `conditions`. Each condition typically includes:
 
 | Field            | Meaning                                                                 |
@@ -163,7 +156,7 @@ A failing condition may include a `breakdown` array (Step 5).
 }
 ```
 
-MCP and API response envelopes can vary. Read the exposed schema and returned payload; do not assume that a missing field is zero or that missing conditions mean a passing gate. A missing `breakdown` means detail is unavailable, not an error.
+Do not interpret missing values as zero or missing conditions as a passing gate.
 
 ### Step 4: Format the results
 
@@ -181,7 +174,7 @@ Sort so failing conditions (`ERROR` or non-OK, per server rules) appear **before
 3. **Ratings** — For keys like `reliability_rating` / `security_rating`, SonarQube often encodes ratings as numeric grades in the API (for example 1 = A, 5 = E). Mention that interpretation when it helps the user.
 
 4. **No extra measures** — Do not call `get_component_measures` inside this skill unless the user explicitly asks for deeper metrics in the same turn. When they need more detail, tell them the next step (see Step 6).
-5. **Breakdown** — Render entries returned in Step 3 under their condition using the categories in Step 5.
+5. **Breakdown** — Only when requested, render entries returned in Step 3 under their condition using the categories in Step 5.
 
 For `NOT_COMPUTED`, a missing analysis or a 404, report that the gate is unavailable for the requested target.
 Do not infer a pass or failure from empty conditions or retry against the default branch.
@@ -209,10 +202,10 @@ Group by metric key:
 
 - **Coverage** (`coverage`, `new_coverage`, `branch_coverage`, `line_coverage`, …) — the breakdown lists the worst files by coverage %. Tell the user which files most need tests. For line-level detail on a specific file, hand off to **sonar-coverage**.
 - **Duplications** (`duplicated_lines_density`, `new_duplicated_lines_density`, `duplicated_blocks`, …) — the breakdown lists the worst files, each with its duplicate block count and the peer files it duplicates. Suggest extracting a shared helper. For the full duplication blocks, hand off to **sonar-duplication**.
-- **Issues & Security** (`violations`, `bugs`, `code_smells`, `reliability_rating`, `sqale_rating`/`new_maintainability_rating`, and — on a CLI new enough to support it — `vulnerabilities`/`security_rating`) — the breakdown is already the actual failing issues (file, line, key, rule, message), usually enough to act on directly. For broader filtering (severities, statuses, other files), hand off to **sonar-list-issues**.
+- **Issues & Security** (`violations`, `bugs`, `code_smells`, `reliability_rating`, `sqale_rating`/`new_maintainability_rating`, and `vulnerabilities`/`security_rating`) — the breakdown is already the actual failing issues (file, line, key, rule, message), usually enough to act on directly. For broader filtering (severities, statuses, other files), hand off to **sonar-list-issues**.
 - **Dependency risks** (metric keys starting with `sca_`, e.g. `sca_count_*`, `sca_rating_*`, `sca_severity_*`) — the breakdown is a flat package/version/severity/type list with **no file location**: SCA risks are project-level, not tied to a specific file or line. It reflects unresolved risks already known to the server. For a fresh re-scan of manifests or CVE-level detail, hand off to **sonar-dependency-risks**.
 
-For a requested category, add `--category <coverage|duplications|issues|dependency-risks>` to the Step 3 command
+For a requested category, include `--category <coverage|duplications|issues|dependency-risks>` in the same Step 3 call
 when supported. Use `--top <n>` to limit entries per breakdown.
 
 ### Step 6: Deeper metrics (`get_component_measures`)
