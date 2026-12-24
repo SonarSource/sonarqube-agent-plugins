@@ -8,11 +8,11 @@ const skills = [
   "sonar-list-issues",
   "sonar-list-projects",
   "sonar-quality-gate",
-  "sonar-triage-dependency-risks",
 ];
 
-const check = process.argv[2] === "--check";
-if (process.argv.length > (check ? 3 : 2)) {
+const [, , option, ...extra] = process.argv;
+const check = option === "--check";
+if ((option !== undefined && !check) || extra.length > 0) {
   throw new Error("Usage: node scripts/build-skills.js [--check]");
 }
 
