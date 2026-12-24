@@ -23,6 +23,11 @@ sonar-dependency-risks my-project --pr 42
 
 ## Connection
 
+Before the first project query, compare available connection metadata with any server or organization
+specified for this checkout in `.sonar-config.json` or `sonar-project.properties`.
+Skip conflicting connections. If a binding cannot be verified or several targets remain plausible,
+ask which target to use before sending checkout metadata. Apply the same check when switching backends.
+
 Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
 when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
 Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
@@ -48,7 +53,7 @@ Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery o
 If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
 
 Before querying, check that the backend supports the requested branch or PR. Preserve it across pages and drill-downs.
-If the tool lacks that parameter, use the other backend for the same server, organization and project. If neither supports the context,
+If the tool lacks that parameter, try the other backend for the same project. If neither supports the context,
 stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments
@@ -91,7 +96,8 @@ The SCA REST endpoint uses `branchKey` and `pullRequestKey`; the MCP tool uses `
 
 Paginate the same way as the MCP call, using `page.total` from the response to know when you have every result. Each entry in `issuesReleases` carries the risk `key`, `status`, `severity`, `vulnerabilityId`, and the package under `release`.
 
-Report any cap or partial result. If the caller is `sonar-triage-dependency-risks`, return the resolved project key and raw findings in retrieval order
+Report any cap or partial result. If the caller is `sonar-triage-dependency-risks`, return the server, organization (if applicable),
+resolved project key and raw findings in retrieval order
 with any warnings or errors and skip the display steps.
 
 ### Step 4: Format the results

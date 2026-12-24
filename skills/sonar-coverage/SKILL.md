@@ -20,6 +20,11 @@ sonar-coverage my-project --file src/auth/login.py  # line-by-line detail for on
 
 ## Connection
 
+Before the first project query, compare available connection metadata with any server or organization
+specified for this checkout in `.sonar-config.json` or `sonar-project.properties`.
+Skip conflicting connections. If a binding cannot be verified or several targets remain plausible,
+ask which target to use before sending checkout metadata. Apply the same check when switching backends.
+
 Prefer the available SonarQube MCP tool. Locally, you can use an installed, authenticated `sonar` CLI
 when MCP is unavailable or the CLI gives a simpler or more complete result for the same target.
 Infer the environment from context. Never probe container runtimes or require CLI checks for MCP.
@@ -51,7 +56,7 @@ Otherwise use an unambiguous `.sonar-config.json` mapping or project discovery o
 If the target is still missing or ambiguous, ask for the key and wait. Never guess a default or start setup for a missing key.
 
 Before querying, check that the backend supports the requested branch or PR. Preserve it across pages and drill-downs.
-If the tool lacks that parameter, use the other backend for the same server, organization and project. If neither supports the context,
+If the tool lacks that parameter, try the other backend for the same project. If neither supports the context,
 stop and explain the limitation. Never substitute the default branch.
 
 ### Step 2: Parse optional flags from the user-provided arguments

@@ -33,12 +33,12 @@ State the project if known, checkout directory (if available), branch or PR, sco
 ## 2. Fetch and normalize findings
 
 Delegate connection and retrieval to `sonar-dependency-risks` for stored results with the selected `--branch` or `--pr`.
-If the skill is missing, explain the dependency and stop. Request the resolved project identity and raw findings in retrieval order, before grouping by severity. If the fetch fails, relay the error and stop.
+If the skill is missing, explain the dependency and stop. Request the server, organization (if applicable), resolved project identity and raw findings in retrieval order, before grouping by severity. If the fetch fails, relay the error and stop.
 Carry any partial-result warning into the report.
 
 Keep only risks whose `type` is `VULNERABILITY` and whose `status` is `OPEN` or `CONFIRM`. Never triage `MALWARE` risks by reachability, because malicious packages can execute at install time; list them first in the report as requiring immediate removal. License risks (`PROHIBITED_LICENSE`) have no reachability to assess; mention their count and leave them out. For each in-scope result, retain its key, CVE or vulnerability ID, severity, status, package name, version, package manager, direct or transitive status, and original result index. Group results by package and package manager.
 
-For each unique package version, call `mcp__sonarqube__check_dependency`. If that tool is unavailable (for example, risks were fetched through the CLI fallback), read the advisory from GHSA or OSV with `WebFetch` instead; if fixed versions or withdrawal status still cannot be established, classify the finding as `NEEDS_HUMAN`. Keep the advisory mechanism, CWEs, fixed and unaffected versions, withdrawal status, and package metadata. If an advisory is withdrawn, classify that finding as `NOT_VULNERABLE` and record the stated withdrawal reason.
+For each unique package version, call `mcp__sonarqube__check_dependency` only on a connection matching the stored findings. If no matching tool is available, read the advisory from GHSA or OSV with `WebFetch` instead; if fixed versions or withdrawal status still cannot be established, classify the finding as `NEEDS_HUMAN`. Keep the advisory mechanism, CWEs, fixed and unaffected versions, withdrawal status, and package metadata. If an advisory is withdrawn, classify that finding as `NOT_VULNERABLE` and record the stated withdrawal reason.
 
 ## 3. Verify source identity and runtime scope
 
