@@ -18,6 +18,10 @@
   "repository": "https://github.com/SonarSource/sonarqube-agent-plugins",
   "homepage": "https://www.sonarsource.com",
   "private": true,
+  "scripts": {
+    "build": "node scripts/build-skills.js",
+    "check:skills": "node scripts/build-skills.js --check"
+  },
   "exports": {
     ".": "./.opencode-plugin/index.ts"
   },

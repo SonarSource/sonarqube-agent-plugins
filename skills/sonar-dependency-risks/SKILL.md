@@ -21,6 +21,7 @@ sonar-dependency-risks my-project --branch feature/auth
 sonar-dependency-risks my-project --pr 42
 ```
 
+<!-- BEGIN generated connection -->
 ## Connection
 
 Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
@@ -38,6 +39,7 @@ Report access and authentication errors instead of empty results. If neither bac
 keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
 MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
+<!-- END generated connection -->
 
 ## Instructions
 

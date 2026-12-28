@@ -19,6 +19,7 @@ sonar-duplication my-project --page-size 100 --page 2   # single page of results
 sonar-duplication my-project --file src/auth/login.py   # duplication detail for one file
 ```
 
+<!-- BEGIN generated connection -->
 ## Connection
 
 Prefer the available SonarQube MCP tool. Locally, use an installed, authenticated `sonar` CLI
@@ -36,6 +37,7 @@ Report access and authentication errors instead of empty results. If neither bac
 keep diagnostics read-only: inspect MCP tools or run `sonar auth status` if installed.
 Offer `sonar-integrate` only for setup. Explain that it may install or upgrade the CLI and write persistent
 MCP and hook configuration. Invoke it only with explicit approval. Stop if declined. Retry after setup.
+<!-- END generated connection -->
 
 ## Instructions
 

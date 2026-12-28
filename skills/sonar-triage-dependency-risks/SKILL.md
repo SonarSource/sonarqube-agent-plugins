@@ -9,6 +9,8 @@ allowed-tools: Read, Grep, Glob, Bash(sonar:*), WebFetch, WebSearch, Agent, AskU
 
 Use this skill to determine whether SonarQube SCA findings are reachable in the current codebase. A vulnerable package version alone is never a verdict.
 
+For stored findings, delegate connection decisions and the fetch to `sonar-dependency-risks` (Step 2).
+
 ## Guardrails
 
 - Triage only `VULNERABILITY` findings with status `OPEN` or `CONFIRM`. Preserve the order in which they were returned in the final report.
