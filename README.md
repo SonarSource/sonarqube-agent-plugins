@@ -94,7 +94,7 @@ Same workflows as **[Usage](#usage)** once MCP is connected.
 
 Plugin bundle: **`.cursor-plugin/`**.
 
-1. Install the **SonarQube** plugin from the [Grok Build marketplace](https://cursor.com/marketplace/sonarsource):
+1. Install the **SonarQube** plugin from the [Grok Build (Cursor) marketplace](https://cursor.com/marketplace/sonarsource):
 
 ```
 /add-plugin sonarqube
@@ -227,7 +227,7 @@ Plugin includes **MCP configuration** (**`kiro-power/mcp.json`**) that runs the 
 
 Skills are the same across agents. Ask in natural language, invoke skills explicitly, or use the **SonarQube MCP** tools your client shows after MCP starts.
 
-On **Claude Code**, **GitHub Copilot CLI**, and **Grok Build**, the plugin also ships a **`sonarqube-reviewer`** agent (`agents/sonarqube-reviewer.agent.md`) that composes the skills below into a single PR/diff review — quality gate, issues, dependency risks, duplication, and coverage — without editing code itself.
+On **Claude Code**, **GitHub Copilot CLI**, and **Grok Build (Cursor)**, the plugin also ships a **`sonarqube-reviewer`** agent (`agents/sonarqube-reviewer.agent.md`) that composes the skills below into a single PR/diff review — quality gate, issues, dependency risks, duplication, and coverage — without editing code itself.
 
 MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqube-mcp-server/).
 
