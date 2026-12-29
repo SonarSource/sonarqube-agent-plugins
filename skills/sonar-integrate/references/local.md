@@ -23,11 +23,11 @@ For the current agent, run this command yourself using a shell command:
 sonar integrate <agent> --non-interactive
 ```
 
-Use the current agent's name: `claude`, `copilot`, `codex`, `cursor`, `antigravity`, `devin`, `pi`, or `opencode`.
+Use the current agent's name: `claude`, `copilot`, `codex`, `grok-build` (Cursor), `antigravity`, `devin`, `pi`, or `opencode`.
 
 Exceptions:
 
-- **Cursor:** After the command completes, tell the user to open **Customize**, find the `sonarqube` MCP server, and turn on its toggle.
+- **Grok Build (Cursor):** After the command completes, tell the user to open **Customize > MCPs**, find the `sonarqube` MCP server, and turn on its toggle.
 - **Factory Droid:** Use the agent's MCP settings to add a user-scoped `sonarqube` server with command `sonar` and arguments `["run", "mcp"]`. Reuse an existing entry if present.
 
 After integration, run `sonar system status`. If it lists `MCP Runtime: NOT READY` or a recommendation that the SonarQube MCP Server cannot start, relay that recommendation to the user and ask them to fix it (for example, start their container runtime). Ignore unrelated recommendations. Then ask the user to restart the agent session to load the integration.
@@ -51,10 +51,10 @@ You can verify at any time with:  sonar auth status
 To refresh CLI + wiring later:    invoke the sonar-integrate skill again
 ```
 
-For **Cursor**, insert this message before the restart instruction:
+For **Grok Build (Cursor)**, insert this message before the restart instruction:
 
 ```
-Enable the sonarqube MCP server in Cursor Customize before restarting.
+In Grok Build (Cursor), open Customize > MCPs and enable the sonarqube MCP server before restarting.
 ```
 
 If sonar-install-cli reported **installed** in Step 1, replace the `sonarqube-cli` summary line with `sonarqube-cli: installed`.
