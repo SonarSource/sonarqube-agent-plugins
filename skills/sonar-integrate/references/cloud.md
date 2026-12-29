@@ -23,7 +23,7 @@ Read the current cloud product's reference and guide the user through its connec
 | --- | --- |
 | Claude (claude.ai) | [claude.md](agents/claude.md) |
 | ChatGPT web | [chatgpt.md](agents/chatgpt.md) |
-| Cursor Cloud Agents | [cursor.md](agents/cursor.md) |
+| Grok Build (Cursor) Cloud Agents | [grok-build.md](agents/grok-build.md) |
 | Devin web app | [devin.md](agents/devin.md) |
 
 For an unlisted product, research its cloud MCP setup and explain the steps directly to the user. If you cannot find product-specific instructions, ask the user to add a remote MCP server named `sonarqube` with the selected URL and authenticate through OAuth.

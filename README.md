@@ -36,7 +36,7 @@ sonar integrate claude        # Claude Code: MCP, hooks, secrets scanning, etc.
 sonar integrate copilot       # GitHub Copilot CLI: MCP, hooks, secrets scanning, etc.
 sonar integrate codex         # Codex: MCP, hooks, secrets scanning, Vortex analysis hook
 sonar integrate antigravity   # Antigravity: hooks, instructions, CAG, MCP (after plugin install)
-sonar integrate cursor        # Cursor: MCP, secret-scanning hooks, Vortex analysis instructions
+sonar integrate grok-build    # Grok Build (Cursor): MCP, secret-scanning hooks, Vortex analysis instructions
 sonar integrate devin         # Devin: MCP, hooks, secrets scanning, Vortex analysis
 sonar integrate pi            # Pi: MCP, hooks, secrets scanning, Vortex analysis
 sonar integrate opencode      # OpenCode: MCP, hooks, secrets scanning, Vortex analysis
@@ -90,17 +90,17 @@ Same workflows as **[Usage](#usage)** once MCP is connected.
 
 ---
 
-## Cursor
+## Grok Build (Cursor)
 
 Plugin bundle: **`.cursor-plugin/`**.
 
-1. Install **SonarQube** plugin through [Cursor's marketplace](https://cursor.com/marketplace/sonarsource):
+1. Install the **SonarQube** plugin from the [Grok Build marketplace](https://cursor.com/marketplace/sonarsource):
 
 ```
 /add-plugin sonarqube
 ```
 
-2. Run **`sonar integrate cursor`**, or invoke the `/sonarqube:sonar-integrate` skill.
+2. Run **`sonar integrate grok-build`**, or invoke the `/sonarqube:sonar-integrate` skill.
 
 ---
 
@@ -227,7 +227,7 @@ Plugin includes **MCP configuration** (**`kiro-power/mcp.json`**) that runs the 
 
 Skills are the same across agents. Ask in natural language, invoke skills explicitly, or use the **SonarQube MCP** tools your client shows after MCP starts.
 
-On **Claude Code**, **GitHub Copilot CLI**, and **Cursor**, the plugin also ships a **`sonarqube-reviewer`** agent (`agents/sonarqube-reviewer.agent.md`) that composes the skills below into a single PR/diff review — quality gate, issues, dependency risks, duplication, and coverage — without editing code itself.
+On **Claude Code**, **GitHub Copilot CLI**, and **Grok Build**, the plugin also ships a **`sonarqube-reviewer`** agent (`agents/sonarqube-reviewer.agent.md`) that composes the skills below into a single PR/diff review — quality gate, issues, dependency risks, duplication, and coverage — without editing code itself.
 
 MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqube-mcp-server/).
 
