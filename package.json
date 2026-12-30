@@ -21,8 +21,7 @@
   "scripts": {
     "skills:build": "node scripts/build-skills.js",
     "skills:check": "node scripts/build-skills.js --check",
-    "version:check": "node scripts/version.js --check",
-    "version:bump": "node scripts/version.js"
+    "version:check": "node scripts/release/version.js"
   },
   "exports": {
     ".": "./.opencode-plugin/index.ts"
