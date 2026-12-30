@@ -19,7 +19,9 @@ const manifests = new Set([
 function hasVersion(value) {
   if (!value || typeof value !== "object") return false;
   return (
-    Object.hasOwn(value, "version") || Object.values(value).some(hasVersion)
+    Object.hasOwn(value, "version") ||
+    (Array.isArray(value.plugins) &&
+      value.plugins.some((plugin) => plugin && Object.hasOwn(plugin, "version")))
   );
 }
 
