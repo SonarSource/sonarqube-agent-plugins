@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
@@ -24,7 +24,7 @@ test("Codex ZIP contains only plugin files and resolves every local manifest pat
   const dir = mkdtempSync(join(tmpdir(), "codex-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "plugin.zip");
-  execFileSync("sh", ["scripts/release/package-codex.sh", file]);
+  execFileSync("bash", ["scripts/release/package-codex.sh", file]);
   const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).trim().split("\n");
   assert.doesNotMatch(entries.join("\n"), /(?:^|\/)(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
   const files = entries.filter(entry => !entry.endsWith("/"));
@@ -39,6 +39,23 @@ test("Codex ZIP contains only plugin files and resolves every local manifest pat
     }
     return value;
   });
+});
+
+test("packaging rejects nonportable skill paths before archiving", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "codex-paths-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd });
+  git("init", "-q");
+  for (const name of ["bad\\path", "bad\npath"]) {
+    mkdirSync(join(cwd, "skills"), { recursive: true });
+    writeFileSync(join(cwd, "skills", name), "");
+    git("add", "skills");
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qm", "fixture");
+    assert.throws(() => execFileSync("bash", [
+      join(process.cwd(), "scripts/release/package-codex.sh"), "plugin.zip",
+    ], { cwd, stdio: "pipe" }), /Unsafe Codex archive path/);
+    git("rm", "-q", "--", `skills/${name}`);
+  }
 });
 
 test("upload to the draft ID and reuse a verified asset on retry", async t => {
