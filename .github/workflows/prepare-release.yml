@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
   pull-requests: write
 
 concurrency: prepare-release
@@ -27,18 +28,33 @@ jobs:
         with:
           ref: refs/heads/master
           persist-credentials: false
-      - run: node scripts/release/prepare.js
+      - name: Get Jira credentials
+        id: jira
+        uses: SonarSource/vault-action-wrapper@a7fa5fd4a4e4e0f2593f6137c0812cac196cf4ce # 3.7.0
+        with:
+          secrets: |
+            development/kv/data/jira user | JIRA_USER;
+            development/kv/data/jira token | JIRA_TOKEN;
+      - name: Check releasability
+        id: version
+        run: node scripts/release/releasability.js
+        env:
+          BUMP: ${{ inputs.bump }}
+          JIRA_USER: ${{ fromJSON(steps.jira.outputs.vault).JIRA_USER }}
+          JIRA_TOKEN: ${{ fromJSON(steps.jira.outputs.vault).JIRA_TOKEN }}
+      - name: Prepare release
         id: release
+        run: node scripts/release/prepare.js
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
           RELEASE_SHA: ${{ steps.checkout.outputs.commit }}
-          BUMP: ${{ inputs.bump }}
       - uses: step-security/create-pull-request@50c103da2b9ca12cd5bc013fc6931051a5aa872b # v8.1.1
         with:
           base: master
-          branch: release/${{ steps.release.outputs.version }}
-          title: Prepare release ${{ steps.release.outputs.version }}
-          commit-message: Prepare release ${{ steps.release.outputs.version }}
+          branch: release/${{ steps.version.outputs.version }}
+          title: Prepare release ${{ steps.version.outputs.version }}
+          commit-message: Prepare release ${{ steps.version.outputs.version }}
           draft: true
           body: |
             Merging publishes the [draft release](${{ steps.release.outputs.url }}) at the resulting commit on `master`.
