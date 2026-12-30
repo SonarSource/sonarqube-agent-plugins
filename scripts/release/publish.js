@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { attachCodexZip } from "./codex.js";
 import { assertTagDoesNotExist, findRelease, publishDraft } from "./github.js";
 
 function main() {
@@ -10,6 +12,7 @@ function main() {
   if (!release) throw new Error(`Missing draft for ${version}`);
   if (!release.draft) throw new Error(`Release ${version} is already published`);
 
+  attachCodexZip(release, process.env.RELEASE_SHA, join(process.env.RUNNER_TEMP, "codex.zip"));
   const published = publishDraft(release.id, process.env.RELEASE_SHA);
   console.log(published.html_url);
 }

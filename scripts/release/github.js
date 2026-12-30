@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
 
 function api(path, ...args) {
-  const endpoint = `repos/{owner}/{repo}/${path}`;
+  return ghApi(`repos/{owner}/{repo}/${path}`, ...args);
+}
+
+function ghApi(endpoint, ...args) {
   return JSON.parse(execFileSync("gh", ["api", endpoint, ...args], { encoding: "utf8" }));
 }
 
@@ -31,4 +34,11 @@ export function publishDraft(id, sha) {
   return api(`releases/${id}`, "--method", "PATCH",
     "-f", `target_commitish=${sha}`,
     "-F", "draft=false");
+}
+
+export function uploadAsset(id, name, file) {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid GitHub release ID");
+  const endpoint = `https://uploads.github.com/repos/{owner}/{repo}/releases/${id}/assets`;
+  return ghApi(`${endpoint}?name=${encodeURIComponent(name)}`, "--method", "POST",
+    "-H", "Content-Type: application/zip", "--input", file);
 }

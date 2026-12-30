@@ -41,4 +41,4 @@ jobs:
           commit-message: Prepare release ${{ steps.release.outputs.version }}
           draft: true
           body: |
-            Merging publishes the [draft release](${{ steps.release.outputs.url }}) at the resulting commit on `master`.
+            Merging attaches the Codex ZIP to the [draft release](${{ steps.release.outputs.url }}) and publishes it at the resulting commit on `master`. If packaging or upload fails, the release stays in draft.

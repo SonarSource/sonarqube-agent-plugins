@@ -20,6 +20,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
+      - name: Package Codex plugin
+        run: GIT_EXECUTABLE="$(command -v git)" node scripts/release/package-codex.js
       - run: node scripts/release/publish.js
         env:
           GH_TOKEN: ${{ github.token }}
