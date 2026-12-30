@@ -17,3 +17,4 @@ jobs:
           persist-credentials: false
       - run: npm run skills:check
       - run: npm run version:check
+      - run: node --test tests/codex-release.test.js

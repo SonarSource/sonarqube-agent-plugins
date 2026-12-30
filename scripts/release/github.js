@@ -32,3 +32,18 @@ export function publishDraft(id, sha) {
     "-f", `target_commitish=${sha}`,
     "-F", "draft=false");
 }
+
+export async function uploadAsset(release, name, bytes) {
+  const url = new URL(release.upload_url.split("{")[0]);
+  url.searchParams.set("name", name);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.GH_TOKEN}`,
+      "Content-Type": "application/zip",
+    },
+    body: bytes,
+  });
+  if (!response.ok) throw new Error(`Failed to upload ${name}: HTTP ${response.status}`);
+  return response.json();
+}
