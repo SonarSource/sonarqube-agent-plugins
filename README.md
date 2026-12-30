@@ -319,8 +319,8 @@ with a compatible CLI build, SonarQube Server 2026.6 or later.
 ## Updating data skills
 
 Edit [the connection template](scripts/connection.md) to change how data skills select MCP or the CLI.
-Run `npm run build` and commit the updated `SKILL.md` files so each skill works without a build at installation.
-Run `npm run check:skills` to check for stale sections without writing files.
+Run `npm run skills:build` and commit the updated `SKILL.md` files so each skill works without a build at installation.
+Run `npm run skills:check` to check for stale sections without writing files.
 
 For a new skill that selects a backend directly, register its folder in [the generator](scripts/build-skills.js) and copy the two
 connection markers from an existing skill. Keep task-specific instructions outside the markers.
