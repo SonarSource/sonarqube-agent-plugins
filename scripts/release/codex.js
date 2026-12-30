@@ -1,11 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { downloadAsset, uploadAsset } from "./github.js";
 
 const excluded = new Set([".claude", ".vscode", "node_modules", "claude-hooks", ".claude-plugin"]);
 
+// Only use known Git installations in the release job, independent of the checkout and PATH.
+const gitPath = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git", "/bin/git"].find(existsSync);
+
 function git(args) {
-  return execFileSync("git", args, { maxBuffer: 64 * 1024 * 1024 });
+  if (!gitPath) throw new Error("No Git installation found in the supported release runner directories");
+  return execFileSync(gitPath, args, { maxBuffer: 64 * 1024 * 1024 });
 }
 
 export function codexZip(sha) {
