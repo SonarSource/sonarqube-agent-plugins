@@ -5,10 +5,13 @@ import { downloadAsset, uploadAsset } from "./github.js";
 const excluded = [".claude", ".vscode", "node_modules", "claude-hooks", ".claude-plugin"];
 
 export function codexZip(sha) {
-  // Archive only committed files, without .git or local build artifacts.
-  return execFileSync("git", [
-    "archive", "--format=zip", sha, "--", ".",
-    ...excluded.map(dir => `:(exclude)${dir}`),
+  // Pass only literal top-level entries from the release commit, never the working tree.
+  const entries = execFileSync("/usr/bin/git", ["ls-tree", "-z", "--name-only", sha], { encoding: "utf8" })
+    .split("\0")
+    .filter(entry => entry && !excluded.includes(entry));
+  if (!entries.includes(".codex-plugin")) throw new Error("Missing Codex plugin directory");
+  return execFileSync("/usr/bin/git", [
+    "--literal-pathspecs", "archive", "--format=zip", sha, "--", ...entries,
   ], { maxBuffer: 64 * 1024 * 1024 });
 }
 

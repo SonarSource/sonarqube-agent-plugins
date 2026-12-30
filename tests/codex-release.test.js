@@ -9,13 +9,13 @@ import { attachCodexZip, codexZip } from "../scripts/release/codex.js";
 
 beforeEach(t => {
   const original = process.env;
-  process.env = { ...original, GH_TOKEN: "test-token" };
+  process.env = { ...original, GH_TOKEN: "test-token", GITHUB_REPOSITORY: "example/plugins" };
   t.after(() => { process.env = original; });
 });
 
 const draft = {
   tag_name: "1.2.3",
-  upload_url: "https://uploads.github.com/repos/example/plugins/releases/42/assets{?name,label}",
+  id: 42,
   assets: [],
 };
 
@@ -33,6 +33,7 @@ test("archive contains the Codex manifest and skills at the root without local o
 test("upload to the draft ID and reuse a verified asset on retry", async t => {
   let asset;
   const upload = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url.origin, "https://uploads.github.com");
     assert.equal(url.pathname, "/repos/example/plugins/releases/42/assets");
     assert.equal(options.headers.Authorization, "Bearer test-token");
     assert.equal(options.method, "POST");
@@ -57,13 +58,14 @@ test("failed upload rejects before publication", async t => {
 test("missing digest requires a byte-for-byte match from the asset API", async t => {
   const asset = {
     name: "sonarqube-codex-1.2.3.zip",
-    url: "https://api.github.com/repos/example/plugins/releases/assets/123",
+    id: 123,
+    url: "https://untrusted.invalid/asset",
     state: "uploaded",
     digest: null,
   };
   let bytes = codexZip("HEAD");
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    assert.equal(url, asset.url);
+    assert.equal(url.href, "https://api.github.com/repos/example/plugins/releases/assets/123");
     assert.equal(options.headers.Accept, "application/octet-stream");
     return new Response(bytes);
   });
@@ -79,4 +81,9 @@ test("missing credentials fail before sending an upload", async t => {
   const upload = t.mock.method(globalThis, "fetch", () => assert.fail("unexpected upload"));
   await assert.rejects(attachCodexZip(draft, "HEAD"), /Set GH_TOKEN/);
   assert.equal(upload.mock.callCount(), 0);
+});
+
+test("invalid IDs cannot change the asset endpoint", async t => {
+  t.mock.method(globalThis, "fetch", () => assert.fail("unexpected request"));
+  await assert.rejects(attachCodexZip({ ...draft, id: "../other" }, "HEAD"), /Invalid GitHub/);
 });
