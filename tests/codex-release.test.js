@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -35,14 +35,16 @@ test("Codex ZIP contains only plugin files and resolves every local manifest pat
   });
 });
 
-test("packaging rejects nonportable skill paths before archiving", t => {
+test("packaging rejects symlinks and nonportable skill paths before archiving", t => {
   const cwd = mkdtempSync(join(tmpdir(), "codex-paths-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd });
   git("init", "-q");
-  for (const name of ["bad\\path", "bad\npath"]) {
+  for (const name of ["bad\\path", "bad\npath", "link"]) {
     mkdirSync(join(cwd, "skills"), { recursive: true });
-    writeFileSync(join(cwd, "skills", name), "");
+    const file = join(cwd, "skills", name);
+    if (name === "link") symlinkSync("../outside", file);
+    else writeFileSync(file, "");
     git("add", "skills");
     git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qm", "fixture");
     assert.throws(() => execFileSync("bash", [
