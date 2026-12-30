@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { assertTagDoesNotExist, findRelease, publishDraft } from "./github.js";
+import { checkVersion } from "./version.js";
 
 function main() {
   const version = process.env.RELEASE_BRANCH.slice("release/".length);
-  execFileSync(process.execPath, ["scripts/version.js", "--check", version], { stdio: "inherit" });
+  checkVersion(version);
 
   assertTagDoesNotExist(version);
   const release = findRelease(version);
