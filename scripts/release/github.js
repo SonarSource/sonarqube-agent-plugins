@@ -33,13 +33,27 @@ export function publishDraft(id, sha) {
     "-F", "draft=false");
 }
 
+function authorization() {
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (!token) throw new Error("Set GH_TOKEN or GITHUB_TOKEN to manage release assets");
+  return `Bearer ${token}`;
+}
+
+export async function downloadAsset(asset) {
+  const response = await fetch(asset.url, {
+    headers: { Authorization: authorization(), Accept: "application/octet-stream" },
+  });
+  if (!response.ok) throw new Error(`Failed to download ${asset.name}: HTTP ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
 export async function uploadAsset(release, name, bytes) {
   const url = new URL(release.upload_url.split("{")[0]);
   url.searchParams.set("name", name);
   const response = await fetch(url, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.GH_TOKEN}`,
+      Authorization: authorization(),
       "Content-Type": "application/zip",
     },
     body: bytes,

@@ -4,8 +4,14 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { attachCodexZip, codexZip } from "../scripts/release/codex.js";
+
+beforeEach(t => {
+  const original = process.env;
+  process.env = { ...original, GH_TOKEN: "test-token" };
+  t.after(() => { process.env = original; });
+});
 
 const draft = {
   tag_name: "1.2.3",
@@ -28,6 +34,7 @@ test("upload to the draft ID and reuse a verified asset on retry", async t => {
   let asset;
   const upload = t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url.pathname, "/repos/example/plugins/releases/42/assets");
+    assert.equal(options.headers.Authorization, "Bearer test-token");
     assert.equal(options.method, "POST");
     assert.equal(options.headers["Content-Type"], "application/zip");
     const name = url.searchParams.get("name");
@@ -45,4 +52,31 @@ test("upload to the draft ID and reuse a verified asset on retry", async t => {
 test("failed upload rejects before publication", async t => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 502 }));
   await assert.rejects(attachCodexZip(draft, "HEAD"), /HTTP 502/);
+});
+
+test("missing digest requires a byte-for-byte match from the asset API", async t => {
+  const asset = {
+    name: "sonarqube-codex-1.2.3.zip",
+    url: "https://api.github.com/repos/example/plugins/releases/assets/123",
+    state: "uploaded",
+    digest: null,
+  };
+  let bytes = codexZip("HEAD");
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, asset.url);
+    assert.equal(options.headers.Accept, "application/octet-stream");
+    return new Response(bytes);
+  });
+  const retry = { ...draft, assets: [asset] };
+  await attachCodexZip(retry, "HEAD");
+  bytes = Buffer.from("stale");
+  await assert.rejects(attachCodexZip(retry, "HEAD"), /stale/);
+});
+
+test("missing credentials fail before sending an upload", async t => {
+  delete process.env.GH_TOKEN;
+  delete process.env.GITHUB_TOKEN;
+  const upload = t.mock.method(globalThis, "fetch", () => assert.fail("unexpected upload"));
+  await assert.rejects(attachCodexZip(draft, "HEAD"), /Set GH_TOKEN/);
+  assert.equal(upload.mock.callCount(), 0);
 });
