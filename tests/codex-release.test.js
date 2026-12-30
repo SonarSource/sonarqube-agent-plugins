@@ -26,6 +26,7 @@ test("Codex ZIP contains only plugin files and resolves every local manifest pat
   const file = join(dir, "plugin.zip");
   execFileSync("sh", ["scripts/release/package-codex.sh", file]);
   const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).trim().split("\n");
+  assert.doesNotMatch(entries.join("\n"), /(?:^|\/)(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
   const files = entries.filter(entry => !entry.endsWith("/"));
   assert.deepEqual(files.filter(path => !path.startsWith("skills/")).sort(), [
     ".codex-plugin/plugin.json", "LICENSE", "assets/logo-dark.png", "assets/logo.png",
