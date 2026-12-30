@@ -1,4 +1,4 @@
-name: Check generated skills
+name: Checks
 
 on:
   pull_request:
@@ -15,4 +15,5 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: npm run check:skills
+      - run: npm run skills:check
+      - run: npm run version:check

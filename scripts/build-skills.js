@@ -48,6 +48,6 @@ for (const { file, path, output } of updates) {
   else writeFileSync(file, output);
 }
 if (check && updates.length) {
-  console.error("Run npm run build and commit the updated skills.");
+  console.error("Run npm run skills:build and commit the updated skills.");
   process.exitCode = 1;
 }

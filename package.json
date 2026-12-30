@@ -19,8 +19,8 @@
   "homepage": "https://www.sonarsource.com",
   "private": true,
   "scripts": {
-    "build": "node scripts/build-skills.js",
-    "check:skills": "node scripts/build-skills.js --check",
+    "skills:build": "node scripts/build-skills.js",
+    "skills:check": "node scripts/build-skills.js --check",
     "version:check": "node scripts/version.js --check",
     "version:bump": "node scripts/version.js"
   },
