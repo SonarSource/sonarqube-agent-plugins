@@ -17,8 +17,10 @@ const draft = {
 test("Codex ZIP contains only plugin files and resolves every local manifest path", t => {
   const dir = mkdtempSync(join(tmpdir(), "codex-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const file = join(dir, "plugin.zip");
-  execFileSync(process.execPath, ["scripts/release/package-codex.js", file]);
+  const file = join(dir, "codex.zip");
+  execFileSync(process.execPath, ["scripts/release/package-codex.js"], {
+    env: { ...process.env, RUNNER_TEMP: dir },
+  });
   const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).trim().split("\n");
   assert.doesNotMatch(entries.join("\n"), /(?:^|\/)(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
   const files = entries.filter(entry => !entry.endsWith("/"));
@@ -40,18 +42,28 @@ test("packaging rejects symlinks and nonportable skill paths before archiving", 
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd });
   git("init", "-q");
+  function expectFailure(message) {
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qm", "fixture");
+    assert.throws(() => execFileSync(process.execPath, [
+      join(process.cwd(), "scripts/release/package-codex.js"),
+    ], { cwd, env: { ...process.env, RUNNER_TEMP: cwd }, stdio: "pipe" }), message);
+  }
   for (const name of ["bad\\path", "bad\npath", "link"]) {
     mkdirSync(join(cwd, "skills"), { recursive: true });
     const file = join(cwd, "skills", name);
     if (name === "link") symlinkSync("../outside", file);
     else writeFileSync(file, "");
     git("add", "skills");
-    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qm", "fixture");
-    assert.throws(() => execFileSync(process.execPath, [
-      join(process.cwd(), "scripts/release/package-codex.js"), "plugin.zip",
-    ], { cwd, stdio: "pipe" }), /Unsafe Codex archive path/);
+    expectFailure(/Unsafe Codex archive path/);
     git("rm", "-q", "--", `skills/${name}`);
   }
+  git("config", "core.ignorecase", "false");
+  const blob = git("hash-object", "-w", "--stdin").toString().trim();
+  // Build the index directly so this also works on case-insensitive filesystems.
+  git("update-index", "--add", "--cacheinfo", `100644,${blob},skills/test/SKILL.md`);
+  expectFailure(/Missing Codex archive input/);
+  git("update-index", "--add", "--cacheinfo", `100644,${blob},skills/test/skill.md`);
+  expectFailure(/Duplicate Codex archive path/);
 });
 
 function mockUpload(t, response) {
