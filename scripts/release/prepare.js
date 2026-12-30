@@ -22,10 +22,10 @@ function main() {
   const version = nextVersion(current, process.env.BUMP);
   assertTagDoesNotExist(version);
   const existing = findRelease(version);
-  if (existing) throw new Error(`Release ${version} already exists: ${existing.html_url}`);
+  if (existing && !existing.draft) throw new Error(`Release ${version} already published: ${existing.html_url}`);
 
   manifests(version);
-  const release = createDraft(version, process.env.GITHUB_SHA);
+  const release = existing ?? createDraft(version, process.env.RELEASE_SHA);
   appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nurl=${release.html_url}\n`);
 }
 
