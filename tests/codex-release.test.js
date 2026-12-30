@@ -18,7 +18,7 @@ test("Codex ZIP contains only plugin files and resolves every local manifest pat
   const dir = mkdtempSync(join(tmpdir(), "codex-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "plugin.zip");
-  execFileSync("bash", ["scripts/release/package-codex.sh", file]);
+  execFileSync(process.execPath, ["scripts/release/package-codex.js", file]);
   const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).trim().split("\n");
   assert.doesNotMatch(entries.join("\n"), /(?:^|\/)(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
   const files = entries.filter(entry => !entry.endsWith("/"));
@@ -47,8 +47,8 @@ test("packaging rejects symlinks and nonportable skill paths before archiving", 
     else writeFileSync(file, "");
     git("add", "skills");
     git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--no-gpg-sign", "-qm", "fixture");
-    assert.throws(() => execFileSync("bash", [
-      join(process.cwd(), "scripts/release/package-codex.sh"), "plugin.zip",
+    assert.throws(() => execFileSync(process.execPath, [
+      join(process.cwd(), "scripts/release/package-codex.js"), "plugin.zip",
     ], { cwd, stdio: "pipe" }), /Unsafe Codex archive path/);
     git("rm", "-q", "--", `skills/${name}`);
   }
