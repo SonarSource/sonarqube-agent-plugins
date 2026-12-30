@@ -1,17 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { beforeEach, test } from "node:test";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
 import { attachCodexZip } from "../scripts/release/codex.js";
-
-beforeEach(t => {
-  const original = process.env;
-  process.env = { ...original, GH_TOKEN: "test-token", GITHUB_REPOSITORY: "example/plugins" };
-  t.after(() => { process.env = original; });
-});
 
 const zip = Buffer.from("test archive");
 const draft = {
@@ -58,49 +52,53 @@ test("packaging rejects nonportable skill paths before archiving", t => {
   }
 });
 
-test("upload to the draft ID and reuse a verified asset on retry", async t => {
-  let asset;
-  const upload = t.mock.method(globalThis, "fetch", async (url, options) => {
-    assert.equal(url.origin, "https://uploads.github.com");
-    assert.equal(url.pathname, "/repos/example/plugins/releases/42/assets");
-    assert.equal(options.headers.Authorization, "Bearer test-token");
-    assert.equal(options.method, "POST");
-    assert.equal(options.headers["Content-Type"], "application/zip");
-    const name = url.searchParams.get("name");
-    assert.equal(name, "sonarqube-codex-1.2.3.zip");
-    const digest = "sha256:" + createHash("sha256").update(options.body).digest("hex");
-    asset = { name, digest, state: "uploaded" };
-    return Response.json(asset);
+function mockUpload(t, response) {
+  const dir = mkdtempSync(join(tmpdir(), "codex-upload-"));
+  const path = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
   });
-  await attachCodexZip(draft, "HEAD", zip);
-  await attachCodexZip({ ...draft, assets: [asset] }, "HEAD", zip);
-  await assert.rejects(attachCodexZip({ ...draft, assets: [{ ...asset, digest: "wrong" }] }, "HEAD", zip), /stale/);
-  assert.equal(upload.mock.callCount(), 1);
+  const file = join(dir, "plugin.zip");
+  writeFileSync(file, zip);
+  writeFileSync(join(dir, "gh"), `#!/bin/sh
+printf '%s\\n' "$@" >> "$0.args"
+${response ? `printf '%s' '${JSON.stringify(response)}'` : "exit 1"}
+`, { mode: 0o700 });
+  process.env.PATH = dir;
+  return file;
+}
+
+test("upload to the draft ID and reuse a verified asset on retry", t => {
+  const name = "sonarqube-codex-1.2.3.zip";
+  const digest = "sha256:" + createHash("sha256").update(zip).digest("hex");
+  const asset = { name, digest, state: "uploaded" };
+  const file = mockUpload(t, asset);
+  attachCodexZip(draft, "HEAD", file);
+  attachCodexZip({ ...draft, assets: [asset] }, "HEAD", file);
+  const stale = { ...draft, assets: [{ ...asset, digest: "wrong" }] };
+  assert.throws(() => attachCodexZip(stale, "HEAD", file), /stale/);
+  const args = readFileSync(join(dirname(file), "gh.args"), "utf8").trim().split("\n");
+  assert.deepEqual(args, [
+    "api", `https://uploads.github.com/repos/{owner}/{repo}/releases/42/assets?name=${name}`,
+    "--method", "POST", "-H", "Content-Type: application/zip", "--input", file,
+  ]);
 });
 
-test("failed upload rejects before publication", async t => {
-  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 502 }));
-  await assert.rejects(attachCodexZip(draft, "HEAD", zip), /HTTP 502/);
+test("a failed gh upload stops publication", t => {
+  const file = mockUpload(t);
+  assert.throws(() => attachCodexZip(draft, "HEAD", file), /Command failed: gh api/);
 });
 
-test("missing digest blocks publication on upload and retry without downloading", async t => {
+test("missing digest blocks publication on upload and retry", t => {
   const asset = { name: "sonarqube-codex-1.2.3.zip", state: "uploaded" };
-  const upload = t.mock.method(globalThis, "fetch", async () => Response.json(asset));
-  await assert.rejects(attachCodexZip(draft, "HEAD", zip), /Missing SHA-256 digest/);
+  const file = mockUpload(t, asset);
+  assert.throws(() => attachCodexZip(draft, "HEAD", file), /Missing SHA-256 digest/);
   const retry = { ...draft, assets: [{ ...asset, digest: null }] };
-  await assert.rejects(attachCodexZip(retry, "HEAD", zip), /Missing SHA-256 digest/);
-  assert.equal(upload.mock.callCount(), 1);
+  assert.throws(() => attachCodexZip(retry, "HEAD", file), /Missing SHA-256 digest/);
 });
 
-test("missing credentials fail before sending an upload", async t => {
-  delete process.env.GH_TOKEN;
-  delete process.env.GITHUB_TOKEN;
-  const upload = t.mock.method(globalThis, "fetch", () => assert.fail("unexpected upload"));
-  await assert.rejects(attachCodexZip(draft, "HEAD", zip), /Set GH_TOKEN/);
-  assert.equal(upload.mock.callCount(), 0);
-});
-
-test("invalid IDs cannot change the asset endpoint", async t => {
-  t.mock.method(globalThis, "fetch", () => assert.fail("unexpected request"));
-  await assert.rejects(attachCodexZip({ ...draft, id: "../other" }, "HEAD", zip), /Invalid GitHub/);
+test("invalid IDs cannot change the asset endpoint", t => {
+  const file = mockUpload(t);
+  assert.throws(() => attachCodexZip({ ...draft, id: "../other" }, "HEAD", file), /Invalid GitHub/);
 });
