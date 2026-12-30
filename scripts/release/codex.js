@@ -2,17 +2,20 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { downloadAsset, uploadAsset } from "./github.js";
 
-const excluded = [".claude", ".vscode", "node_modules", "claude-hooks", ".claude-plugin"];
+const excluded = new Set([".claude", ".vscode", "node_modules", "claude-hooks", ".claude-plugin"]);
+
+function git(args) {
+  return execFileSync("git", args, { maxBuffer: 64 * 1024 * 1024 });
+}
 
 export function codexZip(sha) {
-  // Pass only literal top-level entries from the release commit, never the working tree.
-  const entries = execFileSync("/usr/bin/git", ["ls-tree", "-z", "--name-only", sha], { encoding: "utf8" })
+  // Select tracked files at every depth, including dotfiles required by Codex.
+  const entries = git(["ls-tree", "-rz", "--name-only", sha])
+    .toString("utf8")
     .split("\0")
-    .filter(entry => entry && !excluded.includes(entry));
-  if (!entries.includes(".codex-plugin")) throw new Error("Missing Codex plugin directory");
-  return execFileSync("/usr/bin/git", [
-    "--literal-pathspecs", "archive", "--format=zip", sha, "--", ...entries,
-  ], { maxBuffer: 64 * 1024 * 1024 });
+    .filter(entry => entry && !entry.split("/").some(part => excluded.has(part)));
+  if (!entries.includes(".codex-plugin/plugin.json")) throw new Error("Missing Codex manifest");
+  return git(["--literal-pathspecs", "archive", "--format=zip", sha, "--", ...entries]);
 }
 
 async function matchesZip(asset, zip, digest) {

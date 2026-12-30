@@ -27,7 +27,7 @@ test("archive contains the Codex manifest and skills at the root without local o
   const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" });
   assert.match(entries, /^\.codex-plugin\/plugin.json$/m);
   assert.match(entries, /^skills\/.+\/SKILL.md$/m);
-  assert.doesNotMatch(entries, /^(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
+  assert.doesNotMatch(entries, /(?:^|\/)(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
 });
 
 test("upload to the draft ID and reuse a verified asset on retry", async t => {
