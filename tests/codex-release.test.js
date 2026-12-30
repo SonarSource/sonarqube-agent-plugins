@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
-import { attachCodexZip, codexZip } from "../scripts/release/codex.js";
+import { attachCodexZip } from "../scripts/release/codex.js";
 
 beforeEach(t => {
   const original = process.env;
@@ -13,21 +13,31 @@ beforeEach(t => {
   t.after(() => { process.env = original; });
 });
 
+const zip = Buffer.from("test archive");
 const draft = {
   tag_name: "1.2.3",
   id: 42,
   assets: [],
 };
 
-test("archive contains the Codex manifest and skills at the root without local or Claude files", t => {
+test("Codex ZIP contains only plugin files and resolves every local manifest path", t => {
   const dir = mkdtempSync(join(tmpdir(), "codex-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "plugin.zip");
-  writeFileSync(file, codexZip("HEAD"));
-  const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" });
-  assert.match(entries, /^\.codex-plugin\/plugin.json$/m);
-  assert.match(entries, /^skills\/.+\/SKILL.md$/m);
-  assert.doesNotMatch(entries, /(?:^|\/)(\.git|\.claude|\.vscode|node_modules|claude-hooks|\.claude-plugin)\//m);
+  execFileSync("sh", ["scripts/release/package-codex.sh", file]);
+  const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).trim().split("\n");
+  const files = entries.filter(entry => !entry.endsWith("/"));
+  assert.deepEqual(files.filter(path => !path.startsWith("skills/")).sort(), [
+    ".codex-plugin/plugin.json", "LICENSE", "assets/logo-dark.png", "assets/logo.png",
+  ]);
+  assert.ok(files.some(path => path.startsWith("skills/") && path.endsWith("/SKILL.md")));
+  const manifest = execFileSync("unzip", ["-p", file, ".codex-plugin/plugin.json"], { encoding: "utf8" });
+  JSON.parse(manifest, (_, value) => {
+    if (typeof value === "string" && value.startsWith("./")) {
+      assert.ok(entries.includes(value.slice(2)), `Missing manifest path: ${value}`);
+    }
+    return value;
+  });
 });
 
 test("upload to the draft ID and reuse a verified asset on retry", async t => {
@@ -44,15 +54,15 @@ test("upload to the draft ID and reuse a verified asset on retry", async t => {
     asset = { name, digest, state: "uploaded" };
     return Response.json(asset);
   });
-  await attachCodexZip(draft, "HEAD");
-  await attachCodexZip({ ...draft, assets: [asset] }, "HEAD");
-  await assert.rejects(attachCodexZip({ ...draft, assets: [{ ...asset, digest: "wrong" }] }, "HEAD"), /stale/);
+  await attachCodexZip(draft, "HEAD", zip);
+  await attachCodexZip({ ...draft, assets: [asset] }, "HEAD", zip);
+  await assert.rejects(attachCodexZip({ ...draft, assets: [{ ...asset, digest: "wrong" }] }, "HEAD", zip), /stale/);
   assert.equal(upload.mock.callCount(), 1);
 });
 
 test("failed upload rejects before publication", async t => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 502 }));
-  await assert.rejects(attachCodexZip(draft, "HEAD"), /HTTP 502/);
+  await assert.rejects(attachCodexZip(draft, "HEAD", zip), /HTTP 502/);
 });
 
 test("missing digest requires a byte-for-byte match from the asset API", async t => {
@@ -63,27 +73,27 @@ test("missing digest requires a byte-for-byte match from the asset API", async t
     state: "uploaded",
     digest: null,
   };
-  let bytes = codexZip("HEAD");
+  let bytes = zip;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url.href, "https://api.github.com/repos/example/plugins/releases/assets/123");
     assert.equal(options.headers.Accept, "application/octet-stream");
     return new Response(bytes);
   });
   const retry = { ...draft, assets: [asset] };
-  await attachCodexZip(retry, "HEAD");
+  await attachCodexZip(retry, "HEAD", zip);
   bytes = Buffer.from("stale");
-  await assert.rejects(attachCodexZip(retry, "HEAD"), /stale/);
+  await assert.rejects(attachCodexZip(retry, "HEAD", zip), /stale/);
 });
 
 test("missing credentials fail before sending an upload", async t => {
   delete process.env.GH_TOKEN;
   delete process.env.GITHUB_TOKEN;
   const upload = t.mock.method(globalThis, "fetch", () => assert.fail("unexpected upload"));
-  await assert.rejects(attachCodexZip(draft, "HEAD"), /Set GH_TOKEN/);
+  await assert.rejects(attachCodexZip(draft, "HEAD", zip), /Set GH_TOKEN/);
   assert.equal(upload.mock.callCount(), 0);
 });
 
 test("invalid IDs cannot change the asset endpoint", async t => {
   t.mock.method(globalThis, "fetch", () => assert.fail("unexpected request"));
-  await assert.rejects(attachCodexZip({ ...draft, id: "../other" }, "HEAD"), /Invalid GitHub/);
+  await assert.rejects(attachCodexZip({ ...draft, id: "../other" }, "HEAD", zip), /Invalid GitHub/);
 });
