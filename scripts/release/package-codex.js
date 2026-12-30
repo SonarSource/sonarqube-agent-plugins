@@ -1,3 +1,4 @@
+import { closeSync, openSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const paths = [".codex-plugin/plugin.json", "skills/", "assets/logo.png", "assets/logo-dark.png", "LICENSE"];
@@ -22,7 +23,14 @@ function main(output) {
   for (const entry of entries) {
     if (entry) validateEntry(entry);
   }
-  execFileSync(git, ["archive", "--format=zip", "--output", output, "HEAD", "--", ...paths]);
+  const file = openSync(output, "w");
+  try {
+    execFileSync(git, ["archive", "--format=zip", "HEAD", "--", ...paths], {
+      stdio: ["ignore", file, "inherit"],
+    });
+  } finally {
+    closeSync(file);
+  }
 }
 
 main(process.argv[2]);
