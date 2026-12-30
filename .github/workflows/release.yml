@@ -9,19 +9,42 @@ permissions:
   contents: write
 
 jobs:
-  publish:
+  publish-to-github:
     if: >-
       github.event.pull_request.merged &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.event.pull_request.head.ref, 'release/')
     runs-on: sonar-xs
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
+      next-jira-version: ${{ steps.publish.outputs.next-jira-version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
       - run: node scripts/release/publish.js
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
           RELEASE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+
+  release-in-jira:
+    needs: publish-to-github
+    runs-on: github-ubuntu-latest-s
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      JIRA_PROJECT_KEY: SAP
+      RELEASE_VERSION: ${{ needs.publish-to-github.outputs.version }}
+    steps:
+      - uses: SonarSource/release-github-actions/get-jira-version@31788a69dcca413350c1cd2af5b27c9fb0060882 # 1.9.19
+        id: jira
+      - uses: SonarSource/release-github-actions/release-jira-version@31788a69dcca413350c1cd2af5b27c9fb0060882 # 1.9.19
+        with:
+          jira-version-name: ${{ steps.jira.outputs.jira-version-name }}
+      - uses: SonarSource/release-github-actions/create-jira-version@31788a69dcca413350c1cd2af5b27c9fb0060882 # 1.9.19
+        with:
+          jira-new-version-name: ${{ needs.publish-to-github.outputs.next-jira-version }}
