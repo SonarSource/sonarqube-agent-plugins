@@ -15,8 +15,9 @@ function git(args) {
 
 export function codexZip(sha) {
   // Select tracked files at every depth, including dotfiles required by Codex.
-  const entries = git(["ls-tree", "-rz", "--name-only", sha])
-    .toString("utf8")
+  // Reject invalid filenames and preserve a leading BOM so every path round-trips exactly.
+  const paths = git(["ls-tree", "-rz", "--name-only", sha]);
+  const entries = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(paths)
     .split("\0")
     .filter(entry => entry && !entry.split("/").some(part => excluded.has(part)));
   if (!entries.includes(".codex-plugin/plugin.json")) throw new Error("Missing Codex manifest");
