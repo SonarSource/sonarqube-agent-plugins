@@ -7,7 +7,7 @@ on:
         description: Version increment
         type: choice
         default: minor
-        options: [minor, patch, major]
+        options: [major, minor, patch]
 
 permissions:
   contents: write
