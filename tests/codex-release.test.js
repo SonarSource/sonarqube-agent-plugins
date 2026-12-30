@@ -66,24 +66,13 @@ test("failed upload rejects before publication", async t => {
   await assert.rejects(attachCodexZip(draft, "HEAD", zip), /HTTP 502/);
 });
 
-test("missing digest requires a byte-for-byte match from the asset API", async t => {
-  const asset = {
-    name: "sonarqube-codex-1.2.3.zip",
-    id: 123,
-    url: "https://untrusted.invalid/asset",
-    state: "uploaded",
-    digest: null,
-  };
-  let bytes = zip;
-  t.mock.method(globalThis, "fetch", async (url, options) => {
-    assert.equal(url.href, "https://api.github.com/repos/example/plugins/releases/assets/123");
-    assert.equal(options.headers.Accept, "application/octet-stream");
-    return new Response(bytes);
-  });
-  const retry = { ...draft, assets: [asset] };
-  await attachCodexZip(retry, "HEAD", zip);
-  bytes = Buffer.from("stale");
-  await assert.rejects(attachCodexZip(retry, "HEAD", zip), /stale/);
+test("missing digest blocks publication on upload and retry without downloading", async t => {
+  const asset = { name: "sonarqube-codex-1.2.3.zip", state: "uploaded" };
+  const upload = t.mock.method(globalThis, "fetch", async () => Response.json(asset));
+  await assert.rejects(attachCodexZip(draft, "HEAD", zip), /Missing SHA-256 digest/);
+  const retry = { ...draft, assets: [{ ...asset, digest: null }] };
+  await assert.rejects(attachCodexZip(retry, "HEAD", zip), /Missing SHA-256 digest/);
+  assert.equal(upload.mock.callCount(), 1);
 });
 
 test("missing credentials fail before sending an upload", async t => {

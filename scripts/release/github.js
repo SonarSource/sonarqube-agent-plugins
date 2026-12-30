@@ -39,28 +39,18 @@ function authorization() {
   return `Bearer ${token}`;
 }
 
-function releasePath(id) {
+function uploadPath(id) {
   const repository = process.env.GITHUB_REPOSITORY;
   if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
     throw new Error("Expected GITHUB_REPOSITORY in owner/repo format");
   }
-  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid GitHub release or asset ID");
-  return `/repos/${repository}/releases`;
-}
-
-export async function downloadAsset(asset) {
-  const url = new URL("https://api.github.com");
-  url.pathname = `${releasePath(asset.id)}/assets/${asset.id}`;
-  const response = await fetch(url, {
-    headers: { Authorization: authorization(), Accept: "application/octet-stream" },
-  });
-  if (!response.ok) throw new Error(`Failed to download ${asset.name}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid GitHub release ID");
+  return `/repos/${repository}/releases/${id}/assets`;
 }
 
 export async function uploadAsset(release, name, bytes) {
   const url = new URL("https://uploads.github.com");
-  url.pathname = `${releasePath(release.id)}/${release.id}/assets`;
+  url.pathname = uploadPath(release.id);
   url.searchParams.set("name", name);
   const response = await fetch(url, {
     method: "POST",
