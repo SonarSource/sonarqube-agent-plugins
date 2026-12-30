@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  check-skills:
+  check:
     runs-on: sonar-xs
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
