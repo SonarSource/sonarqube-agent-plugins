@@ -16,13 +16,17 @@ function manifests(...args) {
   execFileSync(process.execPath, ["scripts/version.js", ...args], { stdio: "inherit" });
 }
 
-manifests("--check");
-const current = JSON.parse(readFileSync("package.json", "utf8")).version;
-const version = nextVersion(current, process.env.BUMP);
-assertTagDoesNotExist(version);
-const existing = findRelease(version);
-if (existing) throw new Error(`Release ${version} already exists: ${existing.html_url}`);
+function main() {
+  manifests("--check");
+  const current = JSON.parse(readFileSync("package.json", "utf8")).version;
+  const version = nextVersion(current, process.env.BUMP);
+  assertTagDoesNotExist(version);
+  const existing = findRelease(version);
+  if (existing) throw new Error(`Release ${version} already exists: ${existing.html_url}`);
 
-manifests(version);
-const release = createDraft(version, process.env.GITHUB_SHA);
-appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nurl=${release.html_url}\n`);
+  manifests(version);
+  const release = createDraft(version, process.env.GITHUB_SHA);
+  appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nurl=${release.html_url}\n`);
+}
+
+main();
