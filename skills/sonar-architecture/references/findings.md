@@ -9,8 +9,29 @@ Report category, type, language, details and relevant files. An `assertionDeviat
 the assertion by `assertionName`, with `fromNodeKey`, `toNodeKey` and the dependency count when
 returned.
 
+The same `misplacedComponent` finding is returned whether a **directive** or the **model** raised
+it. Only the issue's rule key tells them apart: S8484 or S8483 for a move or rename directive not yet
+applied, S7789 for model placement. While a move directive exists, it alone reports the move. Check
+for a directive on the node before describing a structural finding as what the model says.
+
+Before explaining a deviation, read the directives ([project directives](directives.md)). A move
+directive relocates code before the model is evaluated, so it can turn a legitimate dependency into a
+deviation, and nothing in the finding says so.
+
+To explain what a finding means — what a tangle, an oversized component or a deviation type is,
+and how directives and the model raise them — read `references/knowledge/flaws-and-tangles.md`
+or `references/knowledge/deviations.md`. Explain only: do not propose remedies, which this skill does not
+yet work out.
+
+**Take every count you report from its own count-only read, one per type, never by tallying rows.**
+Tallies by eye are often wrong. Report each type separately: tangles and oversized components are
+flaws, weak tangles and split responsibilities are smells.
+
 A count-only request uses a page size of 0 and needs one page. For detail use a positive page size
-(MCP caps it at 50). Retain `pageIndex`, `pageSize` and `total` from each response. Keep the same
+(both clients default to 50; take the maximum from the tool's own description, 1000 in current
+versions). A detail read
+therefore returns only the first page, so page through, or raise the page size where allowed,
+before quoting totals or comparing findings before and after a change. Retain `pageIndex`, `pageSize` and `total` from each response. Keep the same
 filters and page size, and increment the page while `pageIndex * pageSize < total`. Use the
 last-page hint if the requested page is beyond the end. Interpret a zero total as no visible
 matches under the active filters. Report skipped rows and errors for malformed known findings.
