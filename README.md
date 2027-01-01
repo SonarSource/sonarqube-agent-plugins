@@ -286,7 +286,9 @@ MCP reference: [SonarQube MCP Server docs](https://docs.sonarsource.com/sonarqub
 /sonarqube:sonar-architecture
 ```
 
-Read analyzed architecture and findings, or apply explicit model and directive edits. The skill uses
+Read analyzed architecture and findings, apply explicit model and directive edits, or define an
+intended architecture with guidance: which components, relationships and depth to choose, and what
+a proposal will raise before it is written. The skill uses
 SonarQube MCP when it exposes the required operation. The CLI path works with SonarQube Cloud and,
 with a compatible CLI build, SonarQube Server 2026.6 or later.
 
